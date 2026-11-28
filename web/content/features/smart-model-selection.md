@@ -22,7 +22,7 @@ The stable release includes Tiny, Base, Small and Small (Compact), compact Large
 
 Start with Small on an 8 GB Mac if you want a balanced default. Choose Tiny or Base for a smaller download and lower memory use. Choose a compact Large or Distil model when accuracy matters and your Mac has the headroom. The full Large v3 model needs substantially more disk space and memory.
 
-Whisper is not the only choice. v1.3.0 also offers Parakeet and Nemotron on the Neural Engine, Apple Speech (macOS 26 and later), and specialized ONNX models, including Cohere Transcribe. During setup, VocaMac suggests a model from the languages you speak and your Mac's memory: Parakeet Unified for English (Parakeet 110M where it doesn't fit), GigaAM v3 for Russian, SenseVoice for Chinese, Japanese, or Korean, Parakeet v3 for its other European languages, and Whisper Small for other languages or a mix.
+Whisper is not the only choice. v1.3.1 also offers Parakeet and Nemotron on the Neural Engine, Apple Speech (macOS 26 and later), and specialized ONNX models, including Cohere Transcribe. During setup, VocaMac suggests a model from the languages you speak and your Mac's memory: Parakeet Unified for English (Parakeet 110M where it doesn't fit), GigaAM v3 for Russian, SenseVoice for Chinese, Japanese, or Korean, Parakeet v3 for its other European languages, and Whisper Small for other languages or a mix.
 
 ## Download, verify, switch
 

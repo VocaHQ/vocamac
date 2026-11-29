@@ -147,9 +147,14 @@ to their own settings:
 5. Repeated phrases ("the the"; prose only).
 6. Spoken corrections and change of mind (`SpokenCorrectionResolver`,
    `ChangeOfMindResolver`; prose only).
-7. Personal Dictionary (`DictionaryCorrector`): replacements, near-misses and
+7. English prose at every level but None: "i" → "I" (`PronounCasing`), and
+   sentences the engine split at a thinking pause joined where the words prove
+   the stop wrong (`FalseStopRepair`; hidden default
+   `vocamac.formatting.pauseStopRepair` turns it off). A stop it can't settle
+   ("call her. But the line was busy.") is left for the model.
+8. Personal Dictionary (`DictionaryCorrector`): replacements, near-misses and
    sound-alikes of the user's terms.
-8. Snippets, spoken emoji and spoken numbers (`SnippetExpander`,
+9. Snippets, spoken emoji and spoken numbers (`SnippetExpander`,
    `SpokenEmoji`, `SpokenNumbers`). Converted text is masked so later stages
    cannot change it.
 

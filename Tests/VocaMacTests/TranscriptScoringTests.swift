@@ -78,6 +78,17 @@ final class TranscriptScoringTests: XCTestCase {
         XCTAssertEqual(perfect.punctuation.f1, 1)
         XCTAssertEqual(perfect.capitalization.f1, 1)
 
+        // A pause written as a stop, and the capital it left behind.
+        let paused = TranscriptScoring.formatting(
+            reference: "I was going to call her, but the line was busy. Then I left.",
+            hypothesis: "I was going to call her. But the line was busy, then I left."
+        )
+        XCTAssertEqual(paused.falseStops, 1)
+        XCTAssertEqual(paused.missedStops, 1)
+        XCTAssertEqual(paused.wrongCapitals, 1)
+        XCTAssertEqual(paused.missedCapitals, 1)
+        XCTAssertEqual((paused + paused).falseStops, 2)
+
         // A misheard word carries no formatting score.
         let misheard = TranscriptScoring.formatting(reference: "Call Jatin.", hypothesis: "Call Jathin.")
         XCTAssertEqual(misheard.punctuation.referenceMarks, 0)

@@ -108,7 +108,11 @@ enum EditMerge {
         var index = 0
         while index < operations.count {
             if case .match(let o, let c) = operations[index] {
-                write(matchedCase(source[o], target[c], sentenceStart: endsSentence(output)), leading: source[o].leading)
+                let openedSentence = o == 0 || [".", "!", "?"].contains(source[o - 1].text)
+                write(matchedCase(source[o], target[c], sentenceStart: endsSentence(output),
+                                  joinsSentence: o > 0 && openedSentence && !endsSentence(output)
+                                      && joinsLowercase(source[o], target[c], names: names, isKnownWord: isKnownWord)),
+                      leading: source[o].leading)
                 if source[o].text != output[output.count - 1].token.text { applied += 1 }
                 index += 1
                 continue
@@ -649,10 +653,16 @@ enum EditMerge {
     }
 
     /// The model's capital for a sentence start or "I"; the user's otherwise,
-    /// so "iPhone", "GitHub", and names keep their casing.
-    private static func matchedCase(_ original: Token, _ candidate: Token, sentenceStart: Bool) -> Token {
+    /// so "iPhone", "GitHub", and names keep their casing. The one lowercase
+    /// taken is `joinsSentence`: a word that opened a sentence the model
+    /// joined to the one before.
+    private static func matchedCase(_ original: Token, _ candidate: Token, sentenceStart: Bool,
+                                    joinsSentence: Bool = false) -> Token {
         guard original.text != candidate.text, original.isWord else { return original }
         if original.text == "i", candidate.text == "I" { return candidate }
+        if joinsSentence {
+            return Token(text: original.text.lowercased(), leading: original.leading, key: original.key, isWord: true)
+        }
         if sentenceStart, original.text == original.text.lowercased(),
            candidate.text == candidate.text.prefix(1).uppercased() + candidate.text.dropFirst() {
             // The model's capital on the user's own spelling: "let's" becomes
@@ -661,6 +671,31 @@ enum EditMerge {
         }
         return original
     }
+
+    /// Whether the model lowercased a capitalised sentence opener that it
+    /// joined to the sentence before ("call her. But the line" → "call her,
+    /// but the line"). Taking the comma but not the lowercase left "her,
+    /// But". Only for an ordinary word that is not a name the speaker said
+    /// ("Will", "May", "Mark" read as names stay capitalised), "I", or a
+    /// word with a capital inside it.
+    private static func joinsLowercase(
+        _ original: Token, _ candidate: Token, names: Set<String>, isKnownWord: (String) -> Bool
+    ) -> Bool {
+        let lowered = original.text.lowercased()
+        guard candidate.text == lowered, original.text != lowered,
+              original.text.dropFirst() == lowered.dropFirst() else { return false }
+        let base = original.key.split(separator: "'").first.map(String.init) ?? original.key
+        guard base != "i", !names.contains(original.key), !keepsCapital.contains(base) else { return false }
+        return isKnownWord(lowered)
+    }
+
+    /// Words that are names often enough to keep their capital mid-sentence.
+    static let keepsCapital: Set<String> = [
+        "may", "will", "mark", "bill", "pat", "sue", "rose", "june", "april", "august", "grace", "hope",
+        "joy", "faith", "frank", "jack", "max", "art", "ray", "dawn", "summer", "victor", "chase",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+        "january", "february", "march", "september", "october", "november", "december",
+    ]
 
     private static func endsSentence(_ output: [Emitted]) -> Bool {
         guard let last = output.last?.token.text else { return true }

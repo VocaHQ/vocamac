@@ -225,8 +225,7 @@ enum PauseParagraphs {
         var trimmed = Substring(word)
         while let last = trimmed.last, closers.contains(last) { trimmed = trimmed.dropLast() }
         guard let last = trimmed.last, [".", "!", "?", "…"].contains(last) else { return false }
-        let titles: Set<String> = ["mr", "mrs", "ms", "dr", "st", "vs", "prof", "sr", "jr"]
-        return !titles.contains(key(String(trimmed)))
+        return !SentenceAbbreviations.titles.contains(key(String(trimmed)))
     }
 
     /// The places where a timed word and the next one meet at a text word

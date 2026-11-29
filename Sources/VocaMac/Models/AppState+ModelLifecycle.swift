@@ -338,8 +338,17 @@ extension AppState {
             preview: preview,
             dictionary: dictionaryContext(contextTerms: contextTerms, language: language),
             numbers: numberWriting, numberSymbols: numberSymbols,
-            spokenEmoji: spokenEmoji, skipWhenClean: skipCleanDictations
+            spokenEmoji: spokenEmoji, skipWhenClean: skipCleanDictations,
+            repairsPauseStops: repairsPauseStops
         )
+    }
+
+    /// Whether sentences split at a thinking pause are joined
+    /// (`FalseStopRepair`). A hidden default, on unless
+    /// `defaults write com.vocamac.app vocamac.formatting.pauseStopRepair -bool NO`
+    /// turns it off: a way back if the repair misjudges someone's speech.
+    var repairsPauseStops: Bool {
+        UserDefaults.standard.object(forKey: "vocamac.formatting.pauseStopRepair") as? Bool ?? true
     }
 
     /// Load the cleanup model and have it read the prompt the next dictation

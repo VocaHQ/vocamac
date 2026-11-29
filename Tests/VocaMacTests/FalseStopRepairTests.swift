@@ -19,7 +19,6 @@ final class FalseStopRepairTests: XCTestCase {
     func testALoneDependentClauseJoinsTheSentenceBefore() {
         XCTAssertEqual(repair("I stayed home. Because the server was down."),
                        "I stayed home because the server was down.")
-        XCTAssertEqual(repair("I was sick. Which is why I left."), "I was sick, which is why I left.")
         XCTAssertEqual(repair("We shipped it. Although nobody tested it."), "We shipped it, although nobody tested it.")
     }
 
@@ -38,6 +37,11 @@ final class FalseStopRepairTests: XCTestCase {
         // A clause whose main clause follows the comma is a full sentence.
         let main = "I stayed home. Because the server was down, we waited."
         XCTAssertEqual(repair(main), main)
+        // "Which" may open a full sentence: the model decides.
+        let which = "We have several options. Which is best depends on the task."
+        XCTAssertEqual(repair(which), which)
+        XCTAssertTrue(FalseStopRepair.hasUnsettledStop(which))
+        XCTAssertEqual(repair("I was sick. Which is why I left."), "I was sick. Which is why I left.")
         // Questions, exclamations, short remarks, and endings that are real.
         for text in [
             "Okay. Which one do you want?", "That's it. And thanks.", "Call her. Then send the plan.",

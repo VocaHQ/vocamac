@@ -49,6 +49,7 @@ final class InsertionFitTests: XCTestCase {
         XCTAssertEqual(fit("Should we ship?", before: "", after: "today").text, "Should we ship? ")
         XCTAssertEqual(fit("Ship it. Then rest.", before: "", after: "later").text, "Ship it. Then rest. ")
         XCTAssertEqual(fit("We should ship...", before: "", after: "today").text, "We should ship... ")
+        XCTAssertEqual(fit("Meet at 5 p.m.", before: "", after: "today").text, "Meet at 5 p.m. ")
     }
 
     /// Beyond the everyday list, a continued sentence's first word loses its
@@ -62,6 +63,8 @@ final class InsertionFitTests: XCTestCase {
         }
         XCTAssertEqual(fit("Quickly, before lunch.", before: "We need to fix it "), "quickly, before lunch.")
         XCTAssertEqual(fit("Deployed it yesterday.", before: "I think we "), "deployed it yesterday.")
+        // The caret right after a word: the space to be typed is part of what is read.
+        XCTAssertEqual(fit("Deployed it yesterday.", before: "I think we"), "deployed it yesterday.")
         XCTAssertEqual(fit("Deployment is done.", before: "I think the "), "Deployment is done.")
         XCTAssertEqual(fit("Priya said so.", before: "I think "), "Priya said so.")
         XCTAssertEqual(fit("May works.", before: "I think "), "May works.")

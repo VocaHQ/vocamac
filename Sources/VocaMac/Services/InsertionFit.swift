@@ -288,7 +288,10 @@ enum InsertionFit {
             trailing.insert(last, at: trailing.startIndex)
             trimmed.removeLast()
         }
-        guard trimmed.hasSuffix("."), isOneSentence(trimmed) else { return text }
+        // "Meet at 5 p.m." keeps the dot: it is the abbreviation's.
+        let lastWord = trimmed.split(whereSeparator: \.isWhitespace).last ?? ""
+        guard trimmed.hasSuffix("."), isOneSentence(trimmed),
+              !SentenceAbbreviations.isNonTerminal(lastWord) else { return text }
         let stripped = DictationOutputFormatter.stripTrailingPeriod(trimmed)
         return stripped == trimmed ? text : stripped + trailing
     }
@@ -334,7 +337,10 @@ enum InsertionFit {
         guard base != "i", !EditMerge.keepsCapital.contains(base), isKnownWord(lowered) else { return false }
         // The sentence as it will read, the word in lowercase for the class
         // (a capital reads as a noun) and as spoken for the name check.
-        let lead = String(before.suffix(200))
+        // With the space `joining` will type when the caret follows a word,
+        // so "we" + "Deployed" is read as two words.
+        var lead = String(before.suffix(200))
+        if let last = lead.last, !last.isWhitespace { lead += " " }
         let spoken = lead + text.drop { $0.isWhitespace }
         let joined = lead + lowered + spoken.dropFirst(lead.count + word.count)
         let tagger = NLTagger(tagSchemes: [.lexicalClass, .nameType])

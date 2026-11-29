@@ -16,8 +16,9 @@ import NaturalLanguage
 /// - The sentence before ends on a word no sentence ends on ("the", "my",
 ///   "and"): "check the. Logs" → "check the logs".
 /// - The sentence after is a dependent clause with nothing after it ("Because
-///   the server was down.", "Which is why I left."): joined, with a comma
-///   before "which", "although", "whereas".
+///   the server was down."): joined, with a comma before "although" and
+///   "whereas". Not "Which": "Which is best depends on the task." is a full
+///   sentence, so that case goes to the model.
 /// - The sentence after opens with "and", "but", "or" or a preposition and
 ///   has no verb ("And oranges.", "But not today.", "On the table."): joined.
 ///
@@ -62,7 +63,7 @@ enum FalseStopRepair {
     static func hasUnsettledStop(_ text: String) -> Bool {
         candidateStops(in: text).contains { stop in
             let opener = String(text[stop.next]).lowercased()
-            return coordinators.contains(opener) || subordinators[opener] != nil
+            return coordinators.contains(opener) || subordinators[opener] != nil || modelOnlyOpeners.contains(opener)
         }
     }
 
@@ -217,8 +218,12 @@ enum FalseStopRepair {
     /// Openers of a dependent clause, and whether a comma goes before them.
     static let subordinators: [String: Bool] = [
         "because": false, "unless": false, "than": false,
-        "which": true, "although": true, "whereas": true,
+        "although": true, "whereas": true,
     ]
+
+    /// Openers that may join the sentence before but may as well start one
+    /// ("Which is best depends on the task."). Only the model decides.
+    static let modelOnlyOpeners: Set<String> = ["which"]
 
     /// Prepositions that open a phrase finishing the sentence before ("I
     /// left it. On the table.").

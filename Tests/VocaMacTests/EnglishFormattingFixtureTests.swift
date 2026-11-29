@@ -35,4 +35,20 @@ final class EnglishFormattingFixtureTests: XCTestCase {
             XCTAssertEqual(output.text, testCase.expected, testCase.note)
         }
     }
+
+    /// A per-app "Formatting only" profile still gets the repair, and History
+    /// says so.
+    func testFormattingOnlySaysWhatTheRepairDid() async {
+        let pipeline = DictationOutputPipeline(cleaner: MockTranscriptCleanup(), snippets: SnippetExpander())
+        let output = await pipeline.process(
+            "Check the. Logs before lunch.",
+            options: DictationOutputOptions(
+                profile: WritingProfile(format: .plain, rules: WritingStyle.plain.defaultRules, cleanup: .off),
+                snippetList: [], cleanupEnabled: true, rewritingEnabled: false, model: .defaultKind, customPrompt: "",
+                language: "en", autoCapitalize: true, trailingSpace: false
+            )
+        )
+        XCTAssertEqual(output.text, "Check the logs before lunch.")
+        XCTAssertEqual(output.summary, "Formatting only · pause stop joined")
+    }
 }

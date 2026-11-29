@@ -11,6 +11,17 @@ final class PronounCasingTests: XCTestCase {
         XCTAssertEqual(PronounCasing.capitalizingPronoun("i know i can").count, 2)
     }
 
+    func testTheLetterAndVariablesStay() {
+        for text in ["rename the loop variable i to index", "the letter \"i\" is silent", "use arr[i] here",
+                     "mail i@example.com", "i. first item", "i equals zero", "i is the counter"] {
+            XCTAssertEqual(cased(text), text)
+        }
+        // The pronoun at a sentence end, in a quote, and with "would have".
+        XCTAssertEqual(cased("it was better than i."), "it was better than I.")
+        XCTAssertEqual(cased("she said \"i think so\""), "she said \"I think so\"")
+        XCTAssertEqual(cased("i'd've come"), "I'd've come")
+    }
+
     func testOtherIsStay() {
         for text in ["i.e. the rest", "i) first item", "src/i and i_count", "the i-th element", "iPhone and wifi"] {
             XCTAssertEqual(cased(text), text)

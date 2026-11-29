@@ -70,6 +70,7 @@ enum PauseParagraphs {
         }
         let breakAfter = Set(pauses.compactMap { textWordAfter[$0] })
             .filter { endsSentence(String(text[textWords[$0].range])) }
+            .filter { !mayBePauseStop(after: $0, in: text, words: textWords) }
             .sorted()
 
         // Left to right, keeping each paragraph long enough on both sides.
@@ -215,6 +216,20 @@ enum PauseParagraphs {
         String(String.UnicodeScalarView(
             word.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }
         ))
+    }
+
+    /// Whether the stop after word `index` may be a thinking pause the
+    /// engine wrote as a full stop: the word is one no sentence ends on
+    /// ("the.", "and."), or the next sentence opens with a joining word
+    /// ("But…", "Because…"). A paragraph break there would put the repair
+    /// (`FalseStopRepair`) and the model out of reach.
+    static func mayBePauseStop(after index: Int, in text: String, words: [TextWord]) -> Bool {
+        let word = String(text[words[index].range]).dropLast()
+        if word == word.lowercased(), FalseStopRepair.unendingWords.contains(String(word)) { return true }
+        guard index + 1 < words.count else { return false }
+        let next = words[index + 1].key
+        return FalseStopRepair.coordinators.contains(next) || FalseStopRepair.subordinators[next] != nil
+            || FalseStopRepair.modelOnlyOpeners.contains(next)
     }
 
     /// Whether a word closes its sentence: a final `.` `!` `?` or `…`,

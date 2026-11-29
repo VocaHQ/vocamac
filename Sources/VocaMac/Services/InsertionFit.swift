@@ -68,6 +68,16 @@ struct InsertionContext: Equatable, Sendable {
         after = text.substring(with: NSRange(location: end, length: trail))
     }
 
+    /// Whether a field reporting `value` is really empty, showing its grey
+    /// placeholder as the value. Only with the caret at the very start and
+    /// nothing selected (or no caret reported): with the caret after the
+    /// text, the user typed it, even when it matches the placeholder.
+    static func isShowingPlaceholder(value: String?, placeholder: String?, location: Int?, length: Int?) -> Bool {
+        guard let value, !value.isEmpty, value == placeholder else { return false }
+        guard let location else { return true }
+        return location == 0 && (length ?? 0) == 0
+    }
+
     init(field: Field, before: String?, after: String?, frame: CGRect? = nil) {
         self.field = field
         self.before = before
@@ -99,13 +109,13 @@ enum InsertionFit {
     ///   - isKnownWord: Whether a lowercase word is ordinary English. With
     ///     it, a continued sentence's first word may lose its capital beyond
     ///     the everyday list, when the tagger reads it as anything but a noun.
-    static func fit(
+    @MainActor static func fit(
         _ text: String,
         into context: InsertionContext,
         capitalizes: Bool,
         mirrorsRegister: Bool,
         protecting protected: [String] = [],
-        isKnownWord: ((String) -> Bool)? = nil
+        isKnownWord: (@MainActor (String) -> Bool)? = nil
     ) -> Result {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return Result(text: text, leadingSpace: false)
@@ -137,7 +147,9 @@ enum InsertionFit {
 
     /// The spell check `fit` takes for English text; nil for any other
     /// language, whose first word keeps its capital beyond the everyday list.
-    @MainActor static func englishWords(_ text: String, language: String?, spoken: [String]) -> ((String) -> Bool)? {
+    @MainActor static func englishWords(
+        _ text: String, language: String?, spoken: [String]
+    ) -> (@MainActor (String) -> Bool)? {
         guard DictationOutputPipeline.isEnglishText(text, language: language, spoken: spoken) else { return nil }
         return { SpellingOracle.shared.isKnownWord($0, language: "en") }
     }
@@ -280,8 +292,7 @@ enum InsertionFit {
     /// a sentence, and its full stop goes. A "?" or "!" stays: it says what
     /// the speaker meant.
     static func droppingStopBeforeContinuation(_ text: String, before after: String) -> String {
-        guard let next = after.first(where: { !$0.isWhitespace || $0.isNewline }),
-              next.isLetter, next.isLowercase else { return text }
+        guard continuesInLowercase(after) else { return text }
         var trimmed = text
         var trailing = ""
         while let last = trimmed.last, last == " " || last == "\t" {
@@ -294,6 +305,25 @@ enum InsertionFit {
               !SentenceAbbreviations.isNonTerminal(lastWord) else { return text }
         let stripped = DictationOutputFormatter.stripTrailingPeriod(trimmed)
         return stripped == trimmed ? text : stripped + trailing
+    }
+
+    /// Whether the text after the caret goes on with a lowercase word: a
+    /// word of letters only, not a web address ("https://…", "www.…"), an
+    /// email address, a file name or a label ("todo:").
+    static func continuesInLowercase(_ after: String) -> Bool {
+        let rest = after.drop { $0.isWhitespace && !$0.isNewline }
+        guard let next = rest.first, next.isLetter, next.isLowercase else { return false }
+        let word = rest.prefix { !$0.isWhitespace }
+        let letters = word.prefix { $0.isLetter || $0 == "'" || $0 == "’" }
+        let remainder = word.dropFirst(letters.count)
+        // "https:", "a@b", "file.txt", "todo:" are not a word in a sentence;
+        // "word," and "word." are.
+        let wordEnds: Set<Character> = [",", ";", "!", "?", ".", ")", "”", "’", "\""]
+        guard remainder.isEmpty || (remainder.count == 1 && remainder.allSatisfy(wordEnds.contains)) else {
+            return false
+        }
+        let lowered = letters.lowercased()
+        return lowered != "http" && lowered != "https" && lowered != "www"
     }
 
     // MARK: - Case
@@ -309,8 +339,8 @@ enum InsertionFit {
     /// preposition or conjunction loses its capital too ("I think the" +
     /// "Quickly done" → "quickly done"). A noun keeps it: "Deployment" and
     /// "Apple" look the same to every check here.
-    static func lowercasingFirstWord(
-        _ text: String, after before: String = "", isKnownWord: ((String) -> Bool)? = nil
+    @MainActor static func lowercasingFirstWord(
+        _ text: String, after before: String = "", isKnownWord: (@MainActor (String) -> Bool)? = nil
     ) -> String {
         guard let range = firstWordRange(in: text) else { return text }
         let word = String(text[range])
@@ -327,8 +357,8 @@ enum InsertionFit {
         .verb, .adverb, .pronoun, .determiner, .preposition, .conjunction, .particle,
     ]
 
-    private static func isTaggedFunctionWord(
-        _ word: String, in text: String, after before: String, isKnownWord: (String) -> Bool
+    @MainActor private static func isTaggedFunctionWord(
+        _ word: String, in text: String, after before: String, isKnownWord: @MainActor (String) -> Bool
     ) -> Bool {
         guard let first = word.first, first.isUppercase,
               word.dropFirst().allSatisfy({ !$0.isUppercase }) else { return false }
@@ -345,10 +375,12 @@ enum InsertionFit {
         let joined = lead + lowered + spoken.dropFirst(lead.count + word.count)
         let tagger = NLTagger(tagSchemes: [.lexicalClass, .nameType])
         tagger.string = spoken
+        tagger.setLanguage(.english, range: spoken.startIndex..<spoken.endIndex)
         let spokenIndex = spoken.index(spoken.startIndex, offsetBy: lead.count)
         let (name, _) = tagger.tag(at: spokenIndex, unit: .word, scheme: .nameType)
         guard name != .personalName, name != .placeName, name != .organizationName else { return false }
         tagger.string = joined
+        tagger.setLanguage(.english, range: joined.startIndex..<joined.endIndex)
         let joinedIndex = joined.index(joined.startIndex, offsetBy: lead.count)
         let (lexical, _) = tagger.tag(at: joinedIndex, unit: .word, scheme: .lexicalClass)
         return lexical.map(functionClasses.contains) ?? false

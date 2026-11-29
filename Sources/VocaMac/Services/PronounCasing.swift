@@ -13,20 +13,48 @@ import Foundation
 /// loop variable.
 enum PronounCasing {
 
-    /// "i", "i'm", "i'll", "i've", "i'd" as whole words. Not "i.e.", "i)" (a
-    /// list marker), "i-th", a path ("src/i") or an identifier ("i_count").
+    /// "i", "i'm", "i'll", "i've", "i'd", "i'd've" as whole words. Not
+    /// "i.e.", "i)", "i-th", a path ("src/i"), an identifier ("i_count",
+    /// "arr[i]") or an address ("i@…"); `namesTheLetter` rules out the rest.
     private static let expression = try? NSRegularExpression(
-        pattern: #"(?<![\p{L}\p{N}.'’\-/_])i(?=(?:['’](?:m|ll|ve|d))?(?![\p{L}\p{N}'’\-/_)])(?!\.\p{L}))"#
+        pattern: #"(?<![\p{L}\p{N}.'’\-/_\[@])i(?=(?:['’](?:m|ll|ve|d(?:['’]ve)?))?(?![\p{L}\p{N}'’\-/_)\]@])(?!\.\p{L}))"#
     )
+
+    /// Words that name the letter or a variable before it: "the variable i".
+    private static let letterWordsBefore: Set<String> = ["variable", "letter", "vowel", "iterator", "subscript"]
+    /// Words that make a bare "i" a variable after it: "i equals zero".
+    /// "is" too: "I is" is never the pronoun.
+    private static let letterWordsAfter: Set<String> = ["equals", "plus", "minus", "is"]
 
     /// `text` with each standalone lowercase "i" capitalised, and how many.
     static func capitalizingPronoun(_ text: String) -> (text: String, count: Int) {
         guard text.contains("i"), let expression else { return (text, 0) }
         let result = NSMutableString(string: text)
         let matches = expression.matches(in: text, range: NSRange(text.startIndex..., in: text))
-        for match in matches.reversed() {
+        let ns = text as NSString
+        var count = 0
+        for match in matches.reversed() where !namesTheLetter(match.range, in: ns) {
             result.replaceCharacters(in: match.range, with: "I")
+            count += 1
         }
-        return (result as String, matches.count)
+        return (result as String, count)
+    }
+
+    /// The letter, not the pronoun: "the variable i", "i equals 0", a quoted
+    /// letter (`"i"`), or a list marker at the start of a line ("i. first").
+    private static func namesTheLetter(_ range: NSRange, in text: NSString) -> Bool {
+        let head = text.substring(to: range.location)
+        let tail = text.substring(from: NSMaxRange(range))
+        if let before = head.split(whereSeparator: { !$0.isLetter }).last?.lowercased(),
+           letterWordsBefore.contains(before) { return true }
+        guard range.length == 1 else { return false }
+        let quotes: Set<Character> = ["\"", "'", "“", "”", "‘", "’"]
+        if let previous = head.last, let next = tail.first, quotes.contains(previous), quotes.contains(next) {
+            return true
+        }
+        let lineStart = head.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).last ?? ""
+        if lineStart.allSatisfy(\.isWhitespace), tail.first == "." { return true }
+        let after = tail.split(whereSeparator: { !$0.isLetter }).first?.lowercased()
+        return after.map(letterWordsAfter.contains) ?? false
     }
 }

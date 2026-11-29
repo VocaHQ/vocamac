@@ -54,6 +54,20 @@ final class PauseParagraphsTests: XCTestCase {
         XCTAssertEqual(result, firstParagraph + "\n\n" + secondParagraph)
     }
 
+    /// A long pause after "the." or before "But…" may be a thinking pause
+    /// the engine wrote as a stop: no paragraph break there, so the repair
+    /// and the model can still join it.
+    func testNoParagraphBreakAtAPossiblePauseStop() {
+        let first = "We shipped the new onboarding flow last week and the early numbers look good."
+        let second = "But we still need to decide who owns the billing migration before the end of the month."
+        let text = first + " " + second
+        let words = timedWords(text, gaps: [first.split(separator: " ").count - 1: 2.5])
+        let result = PauseParagraphs.apply(
+            to: text, segments: [TimedSegment(start: 0, end: 30, text: text, words: words)], audio: audio(for: words)
+        )
+        XCTAssertEqual(result, text)
+    }
+
     func testShortPauseBetweenSentencesKeepsOneParagraph() {
         let words = timedWords(twoParagraphs, gaps: [firstParagraphEnd: 0.8])
         let result = PauseParagraphs.apply(

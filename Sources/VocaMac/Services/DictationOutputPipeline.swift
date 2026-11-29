@@ -184,7 +184,8 @@ struct DictationOutputPipeline {
         let need = plan.intent != .preserve ? "\(plan.intent.displayName) rewrite"
             : CleanupNeed.reason(
                 for: prepared.masked.text, level: prepared.effectiveLevel,
-                technical: plan.technical, isEnglish: prepared.isEnglishText
+                technical: plan.technical, isEnglish: prepared.isEnglishText,
+                checksPauseStops: options.repairsPauseStops
             ) ?? (Self.usesBuiltInCleanupPrompt(options) ? "possible respelling or skip off" : "custom prompt")
         VocaLogger.info(.transcriptCleanup, "Cleanup model asked — \(need)")
 
@@ -192,16 +193,17 @@ struct DictationOutputPipeline {
         /// Whether one clean part of the text still needs the model.
         func needsModel(_ text: String) -> Bool {
             CleanupNeed.reason(
-                for: text, level: prepared.effectiveLevel, technical: plan.technical, isEnglish: prepared.isEnglishText
+                for: text, level: prepared.effectiveLevel, technical: plan.technical, isEnglish: prepared.isEnglishText,
+                checksPauseStops: options.repairsPauseStops
             ) != nil || (!plan.glossary.isEmpty && Self.mayRespell(text, dictionary: options.dictionary))
         }
         let slices = Self.splittingParagraphs(pieces.count >= 2
-            ? Self.slices(of: masked.text, pieces: pieces) { text in
+            ? Self.mergingUnsettledSeams(Self.slices(of: masked.text, pieces: pieces) { text in
                 guard case .prepared(let piece) = prepare(text, options: options, isEnglishText: prepared.isEnglishText) else {
                     return ""
                 }
                 return piece.masked.text
-            }
+            }, enabled: prepared.isEnglishText && options.repairsPauseStops)
             : [Self.wholeSlice(of: masked.text)])
         let sources = slices.map(\.text)
         let protectedSlices = await Task.detached(priority: .userInitiated) {
@@ -554,7 +556,9 @@ struct DictationOutputPipeline {
             if options.repairsPauseStops {
                 let isKnownWord = options.dictionary?.isKnownWord
                     ?? { SpellingOracle.shared.isKnownWord($0, language: "en") }
-                let repair = FalseStopRepair.repair(input, isKnownWord: isKnownWord)
+                let terms = (options.dictionary?.vocabulary ?? []) + (options.dictionary?.contextTerms ?? [])
+                    + (options.dictionary?.replacements ?? []).map(\.replacement)
+                let repair = FalseStopRepair.repair(input, terms: terms, isKnownWord: isKnownWord)
                 (input, joinedPauseStops) = (repair.text, repair.joined)
             }
         }
@@ -626,7 +630,7 @@ struct DictationOutputPipeline {
         // Say why the model didn't run, so "why is 'um' still here?" has an
         // answer in the menu and History.
         if profile.cleanup == .off {
-            return .finished(text: fallback, summary: "Formatting only")
+            return .finished(text: fallback, summary: noting("Formatting only"))
         }
         guard options.cleanupEnabled else {
             return .finished(text: fallback, summary: noting("Formatting only — Smart Cleanup is off"))
@@ -688,7 +692,8 @@ struct DictationOutputPipeline {
         if options.skipWhenClean, intent == .preserve,
            technical || Self.usesBuiltInCleanupPrompt(options),
            CleanupNeed.reason(
-               for: masked.text, level: effectiveLevel, technical: technical, isEnglish: prepared.isEnglishText
+               for: masked.text, level: effectiveLevel, technical: technical, isEnglish: prepared.isEnglishText,
+               checksPauseStops: options.repairsPauseStops
            ) == nil,
            glossary.isEmpty || !Self.mayRespell(masked.text, dictionary: options.dictionary) {
             return .finished(text: fallback, summary: noting(technical

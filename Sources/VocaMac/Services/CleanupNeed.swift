@@ -27,11 +27,14 @@ enum CleanupNeed {
     ///     placeholders (private-use scalars) are treated as ordinary words.
     ///   - technical: Code and Terminal text, where the model only points at
     ///     filler and punctuation is left alone.
+    ///   - checksPauseStops: Send a stop the rules couldn't settle to the
+    ///     model ("possible pause stop"). Off with the pause-stop repair.
     static func reason(
         for text: String,
         level: CleanupLevel,
         technical: Bool,
-        isEnglish: Bool
+        isEnglish: Bool,
+        checksPauseStops: Bool = true
     ) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard isEnglish else { return otherLanguageReason(trimmed, technical: technical) }
@@ -62,7 +65,7 @@ enum CleanupNeed {
         if hasSpelledNumber(words) { return "number spelled out" }
         if matches(#"(?:^|\s)\p{L}(?:\s+\p{L}){2,}(?:\s|$)"#, trimmed) { return "spelled-out letters" }
         // A lowercase "i" is capitalised by a rule now (`PronounCasing`).
-        if level != .none, FalseStopRepair.hasUnsettledStop(trimmed) { return "possible pause stop" }
+        if checksPauseStops, FalseStopRepair.hasUnsettledStop(trimmed) { return "possible pause stop" }
         return punctuationProblem(trimmed)
     }
 

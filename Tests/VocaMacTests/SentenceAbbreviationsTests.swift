@@ -3,10 +3,10 @@ import XCTest
 
 final class SentenceAbbreviationsTests: XCTestCase {
     func testDotsThatBelongToTheWord() {
-        for word in ["p.m.", "e.g.", "etc.", "Dr.", "U.S.", "wait...", "(i.e."] {
+        for word in ["p.m.", "e.g.", "etc.", "Dr.", "U.S.", "wait...", "(i.e.", "Ph.D.", "Inc.", "Jan."] {
             XCTAssertTrue(SentenceAbbreviations.isNonTerminal(Substring(word)), word)
         }
-        for word in ["done.", "am.", "No.", "min.", "it!", "U.S"] {
+        for word in ["done.", "am.", "No.", "min.", "it!", "U.S", "co.uk.", "v2.0."] {
             XCTAssertFalse(SentenceAbbreviations.isNonTerminal(Substring(word)), word)
         }
     }

@@ -21,6 +21,9 @@ enum SentenceAbbreviations {
     static let words: Set<String> = [
         "e.g.", "i.e.", "etc.", "vs.", "approx.", "a.m.", "p.m.", "cf.", "fig.", "al.",
         "mr.", "mrs.", "ms.", "dr.", "prof.", "st.", "sr.", "jr.",
+        "inc.", "ltd.", "corp.", "co.", "dept.", "vol.", "pp.", "ph.d.", "esp.",
+        "jan.", "feb.", "mar.", "apr.", "jun.", "jul.", "aug.", "sep.", "sept.", "oct.", "nov.", "dec.",
+        "mon.", "tue.", "tues.", "wed.", "thu.", "thur.", "thurs.", "fri.", "sat.",
     ]
 
     /// Titles that lead into a name ("Dr. Patel"): a full stop after one never
@@ -50,17 +53,14 @@ enum SentenceAbbreviations {
         return isNonTerminal(Substring(String(characters[start...index])))
     }
 
-    /// Single letters each followed by a dot, two or more: "u.s.", "e.g.".
+    /// Short letter groups each followed by a dot, two or more, at least one
+    /// of them a single letter: "u.s.", "e.g.", "ph.d.", "m.sc.".
     private static func isInitialism(_ word: String) -> Bool {
-        let characters = Array(word)
-        guard characters.count >= 4, characters.count.isMultiple(of: 2) else { return false }
-        for (offset, character) in characters.enumerated() {
-            if offset.isMultiple(of: 2) {
-                guard character.isLetter else { return false }
-            } else {
-                guard character == "." else { return false }
-            }
-        }
-        return true
+        let groups = word.split(separator: ".", omittingEmptySubsequences: false)
+        // "u.s." splits into ["u", "s", ""]: every group but the last is letters.
+        guard groups.count >= 3, groups.last?.isEmpty == true else { return false }
+        let letters = groups.dropLast()
+        return letters.allSatisfy { !$0.isEmpty && $0.count <= 2 && $0.allSatisfy(\.isLetter) }
+            && letters.contains { $0.count == 1 }
     }
 }

@@ -11,6 +11,14 @@ const index = await readFile(join(outputRoot, "index.html"), "utf8");
 const css = await readFile(join(outputRoot, "style.css"), "utf8");
 const script = await readFile(join(outputRoot, "script.js"), "utf8");
 const product = await readFile(join(siteRoot, "data/product.toml"), "utf8");
+const modelsPage = await readFile(join(outputRoot, "models/index.html"), "utf8");
+
+// The [[models]] and [[releaseModels]] tables of product.toml, one string each.
+const catalog = product
+  .split(/^\[\[(?:models|releaseModels)\]\]$/m)
+  .slice(1)
+  .map((block) => block.split(/^\[/m)[0]);
+const catalogNames = catalog.map((block) => block.match(/^name = "([^"]+)"$/m)[1]);
 
 async function htmlFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -65,7 +73,8 @@ test("keeps the PRODUCT.md product boundary explicit", () => {
   assert.match(index, /model downloads/i);
   assert.match(index, /Available now/);
   assert.match(index, /includes Parakeet/i);
-  assert.match(index, /Additional engines and models available in v1\.3\.1/i);
+  assert.match(modelsPage, /Additional engines and models available in v1\.3\.1/i);
+  assert.match(index, /href="\/models\/"/);
   assert.match(index, /Parakeet/);
   assert.match(index, /sherpa-onnx/);
   assert.doesNotMatch(index, /macOS 13/);
@@ -209,6 +218,128 @@ test("keeps content available without javascript", () => {
   assert.match(script, /event\.key === "Escape"/);
   assert.match(script, /showModal\(\)/);
   assert.match(script, /shot-lightbox/);
+});
+
+test("the full model tables live on /models/ and match product.toml", () => {
+  assert.match(modelsPage, /<caption>WhisperKit models available in v1\.3\.1<\/caption>/);
+  assert.match(modelsPage, /<caption>Additional engines and models available in v1\.3\.1<\/caption>/);
+  assert.match(modelsPage, /<th scope="col">RAM<\/th>/);
+  assert.ok(catalogNames.length >= 20, "product.toml lists the model catalog");
+  for (const name of catalogNames) assert.ok(modelsPage.includes(`<th scope="row">${name}</th>`), `${name} is on /models/`);
+  const rows = (modelsPage.match(/<th scope="row">/g) ?? []).length;
+  assert.equal(rows, catalogNames.length, "one table row per model");
+  assert.match(index, new RegExp(`See all ${catalogNames.length} models`));
+});
+
+test("home model cards show real sizes from product.toml", () => {
+  const cards = [...index.matchAll(/<article class="model-card[^"]*">([\s\S]*?)<\/article>/g)].map((match) => match[1]);
+  assert.equal(cards.length, 3);
+  for (const card of cards) {
+    const name = card.match(/<h3>([^<]+)<\/h3>/)?.[1];
+    const size = card.match(/<span class="model-size">([^<]+)<\/span>/)?.[1];
+    assert.ok(name && size, "each card names a model and its size");
+    const entry = catalog.find((block) => block.includes(`name = "${name}"`));
+    assert.ok(entry, `${name} comes from product.toml`);
+    assert.match(entry, new RegExp(`size = "${size}"`), `${name} size matches product.toml`);
+    assert.match(card, /class="size-fill"[^>]*width="[\d.]+"/, `${name} has a size bar`);
+  }
+  assert.match(index, /the most accurate model in VocaMac(?:'|&#39;|&rsquo;)s tests/);
+});
+
+test("animated demo is labelled, pausable, and shows its final frame by default", () => {
+  assert.match(index, /Animated illustration, not a screenshot\./);
+  assert.match(index, /data-demo data-phase="done" role="img" aria-label="Animated illustration:/);
+  assert.match(index, /data-motion-toggle hidden/);
+  assert.match(index, /Hold Right Option/);
+  assert.match(script, /motion-paused/);
+  assert.match(script, /visibilitychange/);
+  assert.match(script, /new IntersectionObserver/);
+  assert.match(script, /reduceMotion\.matches/);
+  assert.match(css, /\.motion-paused \*/);
+  // Loops run only under a scene phase or .is-playing, never on the base rule.
+  assert.match(css, /\.hero-stage\[data-phase="listening"\] \.waveform i \{ animation: wave/);
+  assert.match(css, /\.is-playing \.caret \{ animation: blink/);
+  assert.match(css, /\.route\.is-playing \.route-pulse \{[^}]*animation: route-pulse/);
+  for (const selector of ["\\.waveform i", "\\.editor-text span", "\\.caret", "\\.route-pulse", "\\.ticker-track", "\\.big-wave i"]) {
+    const base = css.match(new RegExp(`\\n${selector} \\{([^}]*)\\}`));
+    assert.ok(base, `${selector} has a base rule`);
+    assert.doesNotMatch(base[1], /animation:/, `${selector} must not animate by default`);
+  }
+});
+
+test("privacy and install switches stay readable without javascript", () => {
+  const groups = [...index.matchAll(/data-switch-controls hidden/g)];
+  assert.equal(groups.length, 2);
+  for (const id of ["path-local", "path-endpoint", "install-brew", "install-dmg", "install-source"]) {
+    assert.match(index, new RegExp(`data-switch-button aria-controls="${id}"`));
+    assert.match(index, new RegExp(`id="${id}" data-switch-panel>`), `${id} is not hidden in markup`);
+  }
+  assert.match(index, /Selected on-device engine/);
+  assert.match(index, /No Voca speech server/);
+  assert.match(index, /Each recording goes to your server\./);
+  assert.match(index, /localhost, a trusted LAN, or Tailscale, or use HTTPS/);
+  assert.match(index, /Smart Cleanup/);
+});
+
+test("switch choices show only their matching panel", () => {
+  const ids = ["path-local", "path-endpoint"];
+  const panels = ids.map((id) => ({ id, hidden: false }));
+  const buttons = ids.map((id, i) => {
+    const attributes = { "aria-controls": id, "aria-pressed": i === 0 ? "true" : "false" };
+    const listeners = {};
+    return {
+      attributes,
+      listeners,
+      getAttribute: (name) => attributes[name],
+      setAttribute: (name, value) => { attributes[name] = value; },
+      addEventListener: (name, callback) => { listeners[name] = callback; },
+    };
+  });
+  const controls = { hidden: true };
+  const classes = new Set();
+  const group = {
+    classList: { add: (name) => classes.add(name) },
+    querySelector: (selector) => selector === "[data-switch-controls]" ? controls : buttons.find((b) => b.attributes["aria-pressed"] === "true"),
+    querySelectorAll: (selector) => selector === "[data-switch-button]" ? buttons : panels,
+  };
+  const document = {
+    querySelector: () => null,
+    querySelectorAll: (selector) => selector === "[data-switch]" ? [group] : [],
+  };
+
+  runInNewContext(script, {
+    document,
+    window: { matchMedia: () => ({ matches: false }) },
+    navigator: {},
+  });
+
+  assert.ok(classes.has("js-switch"));
+  assert.equal(controls.hidden, false);
+  assert.deepEqual(panels.map((panel) => panel.hidden), [false, true]);
+  buttons[1].listeners.click();
+  assert.deepEqual(panels.map((panel) => panel.hidden), [true, false]);
+  assert.deepEqual(buttons.map((button) => button.attributes["aria-pressed"]), ["false", "true"]);
+});
+
+test("home page stays under 600 words", () => {
+  const main = index.slice(index.indexOf("<main"), index.indexOf("</main>"));
+  const words = main
+    .replace(/<svg[\s\S]*?<\/svg>/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&#39;|&rsquo;/g, "'")
+    .replace(/&[a-z]+;|&#\d+;/g, " ")
+    .split(/\s+/)
+    .filter((token) => /[\p{L}\p{N}]/u.test(token));
+  assert.ok(words.length < 600, `main content has ${words.length} words`);
+});
+
+test("family strip links every Voca app", () => {
+  const strip = index.slice(index.indexOf('class="family-strip'));
+  for (const href of ["https://vocalinux.com/", "https://vocawin.com/", "https://vocaphone.vocahq.com/", "https://vocagateway.vocahq.com/"]) {
+    assert.ok(strip.includes(`href="${href}"`), `${href} is in the family strip`);
+  }
+  assert.match(strip, /aria-current="page"><strong>VocaMac<\/strong>/);
+  assert.match(index, /href="https:\/\/vocahq\.com\/"/);
 });
 
 test("keeps the screenshot tour readable before its controls initialize", () => {

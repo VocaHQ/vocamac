@@ -333,6 +333,157 @@
     });
   }
 
+  /* ---------- Switches: privacy path, install method ---------- */
+
+  // Without JavaScript every panel shows, one under the other, and the
+  // controls stay hidden. Here the controls appear and one panel shows.
+  document.querySelectorAll("[data-switch]").forEach(function (group) {
+    var buttons = group.querySelectorAll("[data-switch-button]");
+    var panels = group.querySelectorAll("[data-switch-panel]");
+    var controls = group.querySelector("[data-switch-controls]");
+    if (!buttons.length || buttons.length !== panels.length) { return; }
+
+    var showPanel = function (id) {
+      buttons.forEach(function (button) {
+        button.setAttribute("aria-pressed", button.getAttribute("aria-controls") === id ? "true" : "false");
+      });
+      panels.forEach(function (panel) { panel.hidden = panel.id !== id; });
+    };
+
+    var initial = group.querySelector('[data-switch-button][aria-pressed="true"]') || buttons[0];
+    showPanel(initial.getAttribute("aria-controls"));
+    if (controls) { controls.hidden = false; }
+    group.classList.add("js-switch");
+
+    buttons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        showPanel(button.getAttribute("aria-controls"));
+      });
+    });
+  });
+
+  /* ---------- Motion: hero scene and in-view loops ---------- */
+
+  // Base markup and CSS are the final frame. Motion runs only while a piece is
+  // on screen, the tab is visible, reduced motion is off, and Pause motion has
+  // not been pressed. Without IntersectionObserver nothing moves at all.
+  var demo = document.querySelector("[data-demo]");
+  var animated = document.querySelectorAll("[data-animate]");
+  var motionToggle = document.querySelector("[data-motion-toggle]");
+
+  if ((demo || animated.length) && !reduceMotion.matches && "IntersectionObserver" in window) {
+    var root = document.documentElement;
+    var motionLabel = motionToggle ? motionToggle.querySelector("[data-motion-label]") : null;
+    var motionPaused = false;
+
+    var canAnimate = function () {
+      return !reduceMotion.matches && !motionPaused && !document.hidden;
+    };
+
+    var demoState = demo ? demo.querySelector("[data-demo-state]") : null;
+    var stateLabels = {
+      ready: "Ready",
+      listening: "Recording",
+      transcribing: "Transcribing",
+      typing: "Transcribing",
+      done: "Text inserted"
+    };
+    // Phase and how long it holds, in milliseconds. "typing" lasts long
+    // enough for the staggered word-in animation in style.css to finish.
+    var scene = [["ready", 1100], ["listening", 2600], ["transcribing", 900], ["typing", 1900], ["done", 3200]];
+    var demoTimer = null;
+    var demoInView = false;
+
+    var setPhase = function (phase) {
+      demo.setAttribute("data-phase", phase);
+      if (demoState) { demoState.textContent = stateLabels[phase]; }
+    };
+
+    var showFinalFrame = function () {
+      clearTimeout(demoTimer);
+      if (!demo) { return; }
+      demo.classList.remove("is-playing");
+      setPhase("done");
+    };
+
+    var runScene = function () {
+      clearTimeout(demoTimer);
+      if (!demo || !demoInView || !canAnimate()) {
+        showFinalFrame();
+        return;
+      }
+      demo.classList.add("is-playing");
+      var step = 0;
+      var next = function () {
+        if (!demoInView || !canAnimate()) {
+          showFinalFrame();
+          return;
+        }
+        var current = scene[step];
+        setPhase(current[0]);
+        step = (step + 1) % scene.length;
+        demoTimer = setTimeout(next, current[1]);
+      };
+      next();
+    };
+
+    // The ticker's second copy exists only while it scrolls, so readers and
+    // no-JS visitors meet each engine name once.
+    var setPlaying = function (node, playing) {
+      if (playing && node.hasAttribute("data-ticker") && !node.querySelector(".ticker-copy")) {
+        var track = node.querySelector(".ticker-track");
+        if (track) {
+          var copy = track.cloneNode(true);
+          copy.classList.add("ticker-copy");
+          copy.setAttribute("aria-hidden", "true");
+          node.appendChild(copy);
+        }
+      }
+      node.classList.toggle("is-playing", playing);
+    };
+
+    var refreshMotion = function () {
+      if (root) { root.classList.toggle("motion-paused", motionPaused); }
+      animated.forEach(function (node) {
+        setPlaying(node, canAnimate() && node.getAttribute("data-in-view") === "true");
+      });
+      runScene();
+    };
+
+    var viewObserver = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.target === demo) {
+            var wasInView = demoInView;
+            demoInView = entry.isIntersecting;
+            if (demoInView && !wasInView) { runScene(); }
+            if (!demoInView) { showFinalFrame(); }
+            return;
+          }
+          entry.target.setAttribute("data-in-view", entry.isIntersecting ? "true" : "false");
+          setPlaying(entry.target, entry.isIntersecting && canAnimate());
+        });
+      },
+      { threshold: 0.25 }
+    );
+
+    if (demo) { viewObserver.observe(demo); }
+    animated.forEach(function (node) { viewObserver.observe(node); });
+
+    document.addEventListener("visibilitychange", refreshMotion);
+    if (reduceMotion.addEventListener) { reduceMotion.addEventListener("change", refreshMotion); }
+
+    if (motionToggle) {
+      motionToggle.hidden = false;
+      motionToggle.addEventListener("click", function () {
+        motionPaused = !motionPaused;
+        motionToggle.setAttribute("aria-pressed", motionPaused ? "true" : "false");
+        if (motionLabel) { motionLabel.textContent = motionPaused ? "Play motion" : "Pause motion"; }
+        refreshMotion();
+      });
+    }
+  }
+
   /* ---------- FAQ convenience ---------- */
 
   var faq = document.querySelector("[data-faq]");

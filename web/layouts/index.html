@@ -1,12 +1,13 @@
 {{ define "main" }}
 {{- $p := hugo.Data.product -}}
+{{- $modelCount := add (len $p.models) (len $p.releaseModels) -}}
 
 <section class="hero" id="top" aria-labelledby="hero-title">
     <div class="shell hero-inner">
         <div class="hero-copy">
             <p class="section-tag">native macOS voice typing</p>
             <h1 id="hero-title">Say it once.<br><em>Your Mac types.</em></h1>
-            <p class="hero-lede">VocaMac listens when you ask, transcribes on your Mac, and puts the words at your cursor. No account. Open source. Built for Apple Silicon.</p>
+            <p class="hero-lede">VocaMac listens when you ask, transcribes on your Mac, and puts the words at your cursor. No account. Open source.</p>
             <div class="hero-actions">
                 <a class="btn btn-primary" href="{{ $p.stable.dmgURL }}">{{ partial "brandmark.html" "apple" }}Download the DMG <span class="btn-weight">{{ $p.stable.dmgSize }}</span> <span class="btn-arrow btn-arrow-down" aria-hidden="true">↓</span></a>
                 <a class="btn btn-secondary" href="{{ $p.links.repo }}">{{ partial "brandmark.html" "github" }}View the source <span class="btn-arrow" aria-hidden="true">↗</span></a>
@@ -20,7 +21,7 @@
 <span class="prompt">$ </span>{{ $p.brew.trust }}
 <span class="prompt">$ </span>{{ $p.brew.install }}</code></pre>
             </div>
-        <div class="hero-proof">
+            <div class="hero-proof">
                 <span>{{ $p.requirements.osShort }}</span>
                 <span>{{ $p.requirements.arch }}</span>
                 <span>{{ $p.stable.status }} · {{ $p.stable.tag }}</span>
@@ -28,97 +29,112 @@
             </div>
         </div>
 
-        <div class="hero-stage" role="img" aria-label="A Mac menu bar with VocaMac recording, and the dictated sentence landing in the document below">
-            <div class="stage-bar">
-                <span class="stage-bar-app">Editor</span>
-                <span class="stage-bar-extras">
-                    <img class="menubar-mark" src="/brand/voca-mark-white.svg" alt="" width="13" height="16">
-                    <span class="stage-rec"><i class="rec-dot" aria-hidden="true"></i> recording</span>
-                    <span class="stage-clock">9:41</span>
-                </span>
-            </div>
-
-            <div class="stage-desk">
-                <div class="stage-key">
-                    <kbd>⌥</kbd>
-                    <span>Hold Right Option</span>
+        <div class="hero-demo">
+            {{- /* data-phase="done" is the final frame. script.js walks the scene
+               (ready, listening, transcribing, typing, done) only while the
+               stage is on screen, the tab is visible and motion is allowed.
+               Without JavaScript, or with reduced motion, this frame stays. */}}
+            <div class="hero-stage" data-demo data-phase="done" role="img" aria-label="Animated illustration: hold Right Option, speak, and VocaMac types the sentence into the document below.">
+                <div class="stage-bar">
+                    <span class="stage-bar-app">Editor</span>
+                    <span class="stage-bar-extras">
+                        <img class="menubar-mark" src="/brand/voca-mark-white.svg" alt="" width="13" height="16">
+                        <span class="stage-rec"><i class="rec-dot" aria-hidden="true"></i> recording</span>
+                        <span class="stage-clock">9:41</span>
+                    </span>
                 </div>
 
-                <p class="stage-flow"><span class="stage-flow-arrow" aria-hidden="true">↓</span> VocaMac starts listening</p>
-
-                <div class="window stage-panel">
-                    <div class="window-bar">
-                        <i class="window-dot window-dot-red" aria-hidden="true"></i>
-                        <i class="window-dot window-dot-yellow" aria-hidden="true"></i>
-                        <i class="window-dot window-dot-green" aria-hidden="true"></i>
-                        <span class="window-title">VocaMac · menu bar</span>
+                <div class="stage-desk">
+                    <div class="stage-key">
+                        <kbd>⌥</kbd>
+                        <span>Hold Right Option</span>
                     </div>
-                    <div class="window-body">
-                        <div class="workbench-header">
-                            <div>
-                                <strong>Recording</strong>
-                                <span class="workbench-hint">Transcribing on this Mac</span>
+
+                    <div class="window stage-panel">
+                        <div class="window-bar">
+                            <i class="window-dot window-dot-red" aria-hidden="true"></i>
+                            <i class="window-dot window-dot-yellow" aria-hidden="true"></i>
+                            <i class="window-dot window-dot-green" aria-hidden="true"></i>
+                            <span class="window-title">VocaMac</span>
+                        </div>
+                        <div class="window-body">
+                            <div class="workbench-header">
+                                <div>
+                                    <strong data-demo-state>Text inserted</strong>
+                                    <span class="workbench-hint">Transcribing on this Mac</span>
+                                </div>
+                                <span class="status-badge"><i aria-hidden="true"></i> on-device</span>
                             </div>
-                            <span class="status-badge"><i aria-hidden="true"></i> on-device</span>
+                            <div class="waveform" aria-hidden="true">
+                                {{ range seq 42 }}<i></i>{{ end }}
+                            </div>
+                            <div class="workbench-meta">
+                                <span class="chip">model: {{ $p.engine.name }}</span>
+                            </div>
                         </div>
-                        <div class="waveform" aria-hidden="true">
-                            {{ range seq 42 }}<i></i>{{ end }}
+                    </div>
+
+                    <div class="window stage-doc">
+                        <div class="window-bar">
+                            <i class="window-dot window-dot-red" aria-hidden="true"></i>
+                            <i class="window-dot window-dot-yellow" aria-hidden="true"></i>
+                            <i class="window-dot window-dot-green" aria-hidden="true"></i>
+                            <span class="window-title">standup-notes.md</span>
                         </div>
-                        <div class="workbench-meta">
-                            <span class="chip">model: {{ $p.engine.name }}</span>
-                            <span class="chip">audio stays on Mac</span>
+                        <div class="doc-body">
+                            {{/* Space between words only, never after the last one, so the caret sits against the text. */}}
+                            <p class="doc-line"><span class="editor-text">{{ range $i, $word := split "VocaMac puts the words where I am already working" " " }}{{ if $i }} {{ end }}<span>{{ $word }}</span>{{ end }}</span><i class="caret" aria-hidden="true"></i></p>
                         </div>
                     </div>
                 </div>
-
-                <p class="stage-flow"><span class="stage-flow-arrow" aria-hidden="true">↓</span> inserted at your cursor</p>
-
-                <div class="window stage-doc">
-                    <div class="window-bar">
-                        <i class="window-dot window-dot-red" aria-hidden="true"></i>
-                        <i class="window-dot window-dot-yellow" aria-hidden="true"></i>
-                        <i class="window-dot window-dot-green" aria-hidden="true"></i>
-                        <span class="window-title">standup-notes.md</span>
-                    </div>
-                    <div class="doc-body">
-                        <p class="doc-heading">Standup notes</p>
-                        {{/* Space between words only, never after the last one, so the caret sits against the text. */}}
-                        <p class="doc-line"><span class="editor-text">{{ range $i, $word := split "VocaMac puts the words where I am already working" " " }}{{ if $i }} {{ end }}<span>{{ $word }}</span>{{ end }}</span><i class="caret" aria-hidden="true"></i></p>
-                    </div>
-                </div>
+            </div>
+            <div class="demo-foot">
+                <p class="demo-caption">Animated illustration, not a screenshot.</p>
+                <button class="motion-toggle" type="button" aria-pressed="false" data-motion-toggle hidden><span class="motion-icon" aria-hidden="true"></span><span data-motion-label>Pause motion</span></button>
             </div>
         </div>
     </div>
 </section>
 
+{{- /* One static row of engine names. script.js adds a hidden copy and scrolls
+   the pair only while the strip is on screen and motion is allowed. */}}
+<div class="ticker" data-animate data-ticker>
+    <ul class="ticker-track">
+        <li>WhisperKit</li><li>Parakeet</li><li>Apple Speech</li><li>SenseVoice</li><li>Cohere Transcribe</li><li>{{ $p.languages.count }} language hints</li>
+    </ul>
+</div>
+
 <section class="section story-section" id="how-it-works" aria-labelledby="how-title">
     <div class="shell">
         <div class="section-head">
             <p class="section-tag">how it works</p>
-            <h2 class="section-title" id="how-title">A small loop that stays out of the way.</h2>
-            <p class="section-lede">VocaMac lives in the menu bar, so dictation starts where your work already is.</p>
+            <h2 class="section-title" id="how-title">Hold. Speak. <em>Done.</em></h2>
         </div>
         <div class="steps">
             <article class="step reveal">
-                <span class="card-icon">{{ partial "icon.html" "hotkey" }}</span>
-                <span class="step-index">01 / trigger</span>
-                <h3>Hold a hotkey</h3>
-                <p>Use the configured shortcut or toggle mode. A clear menu-bar state tells you when VocaMac is listening.</p>
-                <p class="step-note">Microphone + Input Monitoring permissions keep the control system-wide.</p>
+                <span class="step-index">01</span>
+                <div class="step-art step-art-key" data-animate aria-hidden="true">
+                    <kbd class="big-key"><b>⌥</b> Right Option</kbd>
+                </div>
+                <h3>Hold Right Option.</h3>
+                <p>Or double-tap to toggle.</p>
             </article>
             <article class="step reveal">
-                <span class="card-icon">{{ partial "icon.html" "mic" }}</span>
-                <span class="step-index">02 / speak</span>
-                <h3>Say what you mean</h3>
-                <p>Audio is recorded on your Mac and passed to the speech-to-text model selected in Settings.</p>
-                <p class="step-note">Choose a language hint when automatic detection needs help.</p>
+                <span class="step-index">02</span>
+                <div class="step-art step-art-wave" data-animate aria-hidden="true">
+                    <span class="art-label"><i class="rec-dot"></i> listening</span>
+                    <span class="big-wave">{{ range seq 16 }}<i></i>{{ end }}</span>
+                </div>
+                <h3>Talk normally.</h3>
+                <p>Your chosen model runs on this Mac.</p>
             </article>
             <article class="step reveal">
-                <span class="card-icon">{{ partial "icon.html" "caret" }}</span>
-                <span class="step-index">03 / insert</span>
-                <h3>Keep working</h3>
-                <p>When recording ends, the transcript lands at the cursor: written into simple text fields through macOS Accessibility, or pasted with ⌘V and your clipboard put back.</p>
-                <p class="step-note">Some secure fields and apps can restrict system text insertion.</p>
+                <span class="step-index">03</span>
+                <div class="step-art step-art-type" data-animate aria-hidden="true">
+                    <span class="type-line"><span class="type-text">ship it on Friday</span><i class="caret"></i></span>
+                </div>
+                <h3>Text lands at your cursor.</h3>
+                <p>Some secure fields block insertion.</p>
             </article>
         </div>
     </div>
@@ -126,59 +142,45 @@
 
 <section class="section models-section" id="models" aria-labelledby="models-title">
     <div class="shell">
-        <div class="models-layout">
-            <div>
-                <p class="section-tag">choose your model</p>
-                <h2 class="section-title" id="models-title">The model is a setting, not a mystery.</h2>
-                <p class="section-lede">{{ $p.stable.tag }} includes WhisperKit with {{ $p.engine.runtime }} acceleration plus Parakeet, Apple Speech, and specialized ONNX models. VocaMac keeps model choice local, visible, and reversible.</p>
-                <div class="note">
-                    <h3>First download</h3>
-                    <p>Models download from <a href="{{ $p.engine.modelRepoURL }}">{{ $p.engine.modelRepo }}</a> and are cached locally. After a model is available, transcription can run without sending audio to a cloud service.</p>
-                </div>
-                <div class="note">
-                    <h3>More than Whisper</h3>
-                    <p>{{ $p.stable.tag }} brings the engines and models in the second table into the shipping release. Check the <a href="{{ $p.stable.releaseURL }}">release notes</a> for their language and macOS requirements.</p>
-                </div>
-            </div>
-            <div>
-                <div class="table-scroll">
-                    <table class="model-table">
-                        <caption>WhisperKit models available in {{ $p.stable.tag }}</caption>
-                        <thead>
-                            <tr><th scope="col">Model</th><th scope="col">Download</th><th scope="col">RAM</th><th scope="col">Character</th></tr>
-                        </thead>
-                        <tbody>
-                            {{ range $p.models }}
-                            <tr>
-                                <th scope="row">{{ .name }}</th>
-                                <td>{{ .size }}</td>
-                                <td>{{ .ram }}</td>
-                                <td class="model-note">{{ .note }}</td>
-                            </tr>
-                            {{ end }}
-                        </tbody>
-                    </table>
-                </div>
-                <div class="table-scroll table-scroll-nightly">
-                    <table class="model-table">
-                        <caption>Additional engines and models available in {{ $p.stable.tag }}</caption>
-                        <thead>
-                            <tr><th scope="col">Model</th><th scope="col">Engine</th><th scope="col">Download</th><th scope="col">Note</th></tr>
-                        </thead>
-                        <tbody>
-                            {{ range $p.releaseModels }}
-                            <tr>
-                                <th scope="row">{{ .name }}</th>
-                                <td>{{ .engine }}</td>
-                                <td>{{ .size }}</td>
-                                <td class="model-note">{{ .note }}</td>
-                            </tr>
-                            {{ end }}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+        <div class="section-head">
+            <p class="section-tag">choose your model</p>
+            <h2 class="section-title" id="models-title">The model is a setting, not a mystery.</h2>
+            <p class="section-lede">{{ $p.stable.tag }} includes Parakeet, Apple Speech, and sherpa-onnx models alongside {{ $p.engine.name }}.</p>
         </div>
+        {{- /* Three picks from data/product.toml, labelled with the words the
+           model notes there use. Each bar is the download size against the
+           largest of the three; the label under it is the real figure. */}}
+        {{- $picks := slice
+          (dict "id" "parakeet-v3" "label" "Fastest engine")
+          (dict "id" "large-v3-turbo-compact" "label" "Balanced")
+          (dict "id" "cohere-transcribe" "label" "Best accuracy")
+        -}}
+        {{- $cards := slice -}}
+        {{- $largest := 0.0 -}}
+        {{- range $picks -}}
+          {{- $pick := . -}}
+          {{- $m := dict -}}
+          {{- with where $p.models "id" $pick.id }}{{ $m = index . 0 }}{{ end -}}
+          {{- with where $p.releaseModels "id" $pick.id }}{{ $m = index . 0 }}{{ end -}}
+          {{- if not $m.size }}{{ errorf "index.html: model %q is missing from data/product.toml" $pick.id }}{{ end -}}
+          {{- $mb := 0.0 -}}
+          {{- if strings.HasSuffix $m.size " GB" }}{{ $mb = mul (float (strings.TrimSuffix " GB" $m.size)) 1000 }}{{ else if strings.HasSuffix $m.size " MB" }}{{ $mb = float (strings.TrimSuffix " MB" $m.size) }}{{ else }}{{ errorf "index.html: cannot read the size %q of %q" $m.size $pick.id }}{{ end -}}
+          {{- if gt $mb $largest }}{{ $largest = $mb }}{{ end -}}
+          {{- $cards = $cards | append (dict "label" $pick.label "model" $m "mb" $mb) -}}
+        {{- end }}
+        <div class="model-cards" data-animate>
+            {{- range $cards }}
+            <article class="model-card reveal">
+                <span class="model-pick">{{ .label }}</span>
+                <h3>{{ .model.name }}</h3>
+                <span class="model-engine">{{ .model.engine | default $p.engine.name }}</span>
+                <svg class="size-bar" width="100" height="10" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="size-track" width="100" height="10" rx="5"/><rect class="size-fill" width="{{ printf "%.1f" (math.Max 4 (mul 100 (div .mb $largest))) }}" height="10" rx="5"/></svg>
+                <span class="model-size">{{ .model.size }}</span>
+                <p>{{ .model.note }}</p>
+            </article>
+            {{- end }}
+        </div>
+        <p class="section-link"><a href="/models/">See all {{ $modelCount }} models <span class="btn-arrow" aria-hidden="true">→</span></a></p>
     </div>
 </section>
 
@@ -186,103 +188,138 @@
     <div class="shell">
         <div class="section-head">
             <p class="section-tag">real product states</p>
-            <h2 class="section-title" id="proof-title">A Mac app you can actually see working.</h2>
-            <p class="section-lede">VocaMac is a menu-bar tool, not a dashboard pretending to be one. These are the states that matter while you dictate.</p>
+            <h2 class="section-title" id="proof-title">Real screens, not mockups.</h2>
         </div>
         <div class="product-tour reveal" data-product-tour>
             <div class="tour-nav" role="group" aria-label="Explore VocaMac screenshots">
-                <button class="tour-choice" type="button" data-tour-button aria-controls="tour-ready" aria-pressed="true"><span class="tour-number">01 / menu bar</span><strong>Ready when you are</strong><span>Check your model, microphone, and last result at a glance.</span></button>
-                <button class="tour-choice" type="button" data-tour-button aria-controls="tour-models" aria-pressed="false"><span class="tour-number">02 / models</span><strong>Make the call</strong><span>Choose and manage the speech model that fits your Mac.</span></button>
-                <button class="tour-choice" type="button" data-tour-button aria-controls="tour-feedback" aria-pressed="false"><span class="tour-number">03 / feedback</span><strong>See it listening</strong><span>A small indicator makes recording state visible at the cursor.</span></button>
+                <button class="tour-choice" type="button" data-tour-button aria-controls="tour-ready" aria-pressed="true"><strong>Menu bar</strong></button>
+                <button class="tour-choice" type="button" data-tour-button aria-controls="tour-models" aria-pressed="false"><strong>Models</strong></button>
+                <button class="tour-choice" type="button" data-tour-button aria-controls="tour-feedback" aria-pressed="false"><strong>Recording</strong></button>
             </div>
             <div class="tour-stage">
-                <div class="tour-stage-bar"><span>VocaMac / real product screens</span><span aria-hidden="true">● ● ●</span></div>
+                <div class="tour-stage-bar"><span>VocaMac</span><span aria-hidden="true">● ● ●</span></div>
                 <figure class="tour-panel" id="tour-ready" data-tour-panel>
                     <div class="shot-frame"><img src="/screenshots/popover-panel.png" alt="VocaMac menu-bar popover showing ready status, model, and last transcription" width="760" height="990" loading="lazy"></div>
-                    <figcaption><strong>The quiet center</strong>Open the popover to check status, model, and the last transcript.</figcaption>
                 </figure>
                 <figure class="tour-panel" id="tour-models" data-tour-panel>
                     <div class="shot-frame"><img src="/screenshots/settings-models.png" alt="VocaMac Settings Speech Model page showing model management" width="1720" height="1612" loading="lazy"></div>
-                    <figcaption><strong>Choose your balance</strong>Download and switch between local models from Settings.</figcaption>
                 </figure>
                 <figure class="tour-panel" id="tour-feedback" data-tour-panel>
                     <div class="shot-frame"><img src="/screenshots/cursor-indicator.png" alt="Floating mic indicator during recording" width="1400" height="600" loading="lazy"></div>
-                    <figcaption><strong>Know when it is listening</strong>Floating mic indicator during recording.</figcaption>
                 </figure>
             </div>
         </div>
-        <p class="section-link"><a href="/screenshots/">See the full screenshot gallery <span class="btn-arrow" aria-hidden="true">→</span></a></p>
+        <p class="section-link"><a href="/screenshots/">All screenshots <span class="btn-arrow" aria-hidden="true">→</span></a></p>
     </div>
 </section>
 
 <section class="section privacy" id="privacy" aria-labelledby="privacy-title">
     <div class="shell">
         <div class="section-head">
-            <p class="section-tag">a precise privacy promise</p>
-            <h2 class="section-title" id="privacy-title">Your voice has a path.<br>We show you which one.</h2>
-            <p class="section-lede">VocaMac does not need a Voca cloud service to transcribe. The important boundary is the model running on your Mac.</p>
+            <p class="section-tag">privacy</p>
+            <h2 class="section-title" id="privacy-title">Your voice has a path.<br>You pick it.</h2>
         </div>
 
-        <ol class="route">
-            <li class="route-step">
-                <div class="route-node">
-                    <span class="route-icon">{{ partial "icon.html" "mic" }}</span>
-                    <span class="route-name">Microphone</span>
-                    <span class="route-sub">You hold the hotkey</span>
-                </div>
-                <svg class="route-link" width="56" height="24" viewBox="0 0 56 24" aria-hidden="true"><path class="route-track" d="M2 12h48"/><path class="route-pulse" d="M2 12h48"/><path class="route-head" d="M46 7.5 50.5 12 46 16.5"/></svg>
-            </li>
-            <li class="route-step">
-                <div class="route-node">
-                    <span class="route-icon">{{ partial "icon.html" "memory" }}</span>
-                    <span class="route-name">Audio on your Mac</span>
-                    <span class="route-sub">Removed after transcription by default</span>
-                </div>
-                <svg class="route-link" width="56" height="24" viewBox="0 0 56 24" aria-hidden="true"><path class="route-track" d="M2 12h48"/><path class="route-pulse" d="M2 12h48"/><path class="route-head" d="M46 7.5 50.5 12 46 16.5"/></svg>
-            </li>
-            <li class="route-step">
-                <div class="route-node">
-                    <span class="route-icon">{{ partial "icon.html" "chip" }}</span>
-                    <span class="route-name">Selected on-device engine</span>
-                    <span class="route-sub">WhisperKit/CoreML, Parakeet, Apple Speech, ONNX</span>
-                </div>
-                <svg class="route-link" width="56" height="24" viewBox="0 0 56 24" aria-hidden="true"><path class="route-track" d="M2 12h48"/><path class="route-pulse" d="M2 12h48"/><path class="route-head" d="M46 7.5 50.5 12 46 16.5"/></svg>
-            </li>
-            <li class="route-step">
-                <div class="route-node">
-                    <span class="route-icon">{{ partial "icon.html" "caret" }}</span>
-                    <span class="route-name">Transcript at cursor</span>
-                    <span class="route-sub">Where you were typing</span>
-                </div>
-            </li>
-        </ol>
+        {{- /* Without JavaScript both paths stay visible, one under the other.
+           script.js reveals the switch and shows one path at a time. */}}
+        <div class="path-switch" data-switch>
+            <div class="switch-choices" role="group" aria-label="Where dictation audio goes" data-switch-controls hidden>
+                <button class="switch-choice" type="button" data-switch-button aria-controls="path-local" aria-pressed="true">On this Mac</button>
+                <button class="switch-choice" type="button" data-switch-button aria-controls="path-endpoint" aria-pressed="false">Custom Endpoint</button>
+            </div>
 
-        <p class="route-negative">
-            <span class="route-negative-icon">{{ partial "icon.html" "cloud-off" }}</span>
-            <span><strong>There is no extra stop.</strong> The path above has no Voca speech server in it. With an on-device engine, the default, dictation audio is not uploaded for transcription. If you choose <a href="/features/custom-endpoint/">Custom Endpoint</a>, recordings go to the server you configured, so keep it on localhost, a trusted LAN, or Tailscale, or use HTTPS.</span>
-        </p>
+            <div class="path-panel" id="path-local" data-switch-panel>
+                <p class="path-label">Default: on this Mac</p>
+                <ol class="route" data-animate>
+                    <li class="route-step">
+                        <div class="route-node">
+                            <span class="route-icon">{{ partial "icon.html" "mic" }}</span>
+                            <span class="route-name">Microphone</span>
+                        </div>
+                        <svg class="route-link" width="56" height="24" viewBox="0 0 56 24" aria-hidden="true"><path class="route-track" d="M2 12h48"/><path class="route-pulse" d="M2 12h48"/><path class="route-head" d="M46 7.5 50.5 12 46 16.5"/></svg>
+                    </li>
+                    <li class="route-step">
+                        <div class="route-node">
+                            <span class="route-icon">{{ partial "icon.html" "memory" }}</span>
+                            <span class="route-name">Audio on your Mac</span>
+                            <span class="route-sub">Removed after transcription by default</span>
+                        </div>
+                        <svg class="route-link" width="56" height="24" viewBox="0 0 56 24" aria-hidden="true"><path class="route-track" d="M2 12h48"/><path class="route-pulse" d="M2 12h48"/><path class="route-head" d="M46 7.5 50.5 12 46 16.5"/></svg>
+                    </li>
+                    <li class="route-step">
+                        <div class="route-node">
+                            <span class="route-icon">{{ partial "icon.html" "chip" }}</span>
+                            <span class="route-name">Selected on-device engine</span>
+                            <span class="route-sub">WhisperKit/CoreML, Parakeet, Apple Speech, ONNX</span>
+                        </div>
+                        <svg class="route-link" width="56" height="24" viewBox="0 0 56 24" aria-hidden="true"><path class="route-track" d="M2 12h48"/><path class="route-pulse" d="M2 12h48"/><path class="route-head" d="M46 7.5 50.5 12 46 16.5"/></svg>
+                    </li>
+                    <li class="route-step">
+                        <div class="route-node">
+                            <span class="route-icon">{{ partial "icon.html" "caret" }}</span>
+                            <span class="route-name">Transcript at cursor</span>
+                        </div>
+                    </li>
+                </ol>
+                <p class="route-negative">
+                    <span class="route-negative-icon">{{ partial "icon.html" "cloud-off" }}</span>
+                    <span><strong>No Voca speech server.</strong> Nothing is uploaded to transcribe.</span>
+                </p>
+            </div>
 
-        <div class="boundaries">
-            <article class="boundary reveal"><span class="card-icon">{{ partial "icon.html" "lock" }}</span><h3>What stays local</h3><p>With an on-device engine, the default, your audio and the selected model stay on the Mac. VocaMac has no Voca-hosted speech endpoint.</p></article>
-            <article class="boundary reveal"><span class="card-icon">{{ partial "icon.html" "globe" }}</span><h3>What uses a network</h3><p>Initial model downloads, release downloads, and the app's update check use their documented sources. Apple may manage language assets for system speech. Opt-in Custom Endpoint and Smart Cleanup servers send audio or text to the server you set.</p></article>
-            <article class="boundary reveal"><span class="card-icon">{{ partial "icon.html" "code" }}</span><h3>What you can inspect</h3><p>The application is open source under {{ $p.license.id }}. Preferences, local model management, and the injection path are visible in the repository.</p></article>
+            <div class="path-panel" id="path-endpoint" data-switch-panel>
+                <p class="path-label">Opt-in: Custom Endpoint</p>
+                <ol class="route" data-animate>
+                    <li class="route-step">
+                        <div class="route-node">
+                            <span class="route-icon">{{ partial "icon.html" "mic" }}</span>
+                            <span class="route-name">Microphone</span>
+                        </div>
+                        <svg class="route-link" width="56" height="24" viewBox="0 0 56 24" aria-hidden="true"><path class="route-track" d="M2 12h48"/><path class="route-pulse" d="M2 12h48"/><path class="route-head" d="M46 7.5 50.5 12 46 16.5"/></svg>
+                    </li>
+                    <li class="route-step">
+                        <div class="route-node route-node-remote">
+                            <span class="route-icon">{{ partial "icon.html" "globe" }}</span>
+                            <span class="route-name">The server you host</span>
+                            <span class="route-sub">Whisper-compatible</span>
+                        </div>
+                        <svg class="route-link" width="56" height="24" viewBox="0 0 56 24" aria-hidden="true"><path class="route-track" d="M2 12h48"/><path class="route-pulse" d="M2 12h48"/><path class="route-head" d="M46 7.5 50.5 12 46 16.5"/></svg>
+                    </li>
+                    <li class="route-step">
+                        <div class="route-node">
+                            <span class="route-icon">{{ partial "icon.html" "caret" }}</span>
+                            <span class="route-name">Transcript at cursor</span>
+                        </div>
+                    </li>
+                </ol>
+                <p class="route-negative">
+                    <span class="route-negative-icon">{{ partial "icon.html" "globe" }}</span>
+                    <span><strong>Each recording goes to your server.</strong> Keep it on localhost, a trusted LAN, or Tailscale, or use HTTPS.</span>
+                </p>
+            </div>
         </div>
+
+        <ul class="privacy-chips">
+            <li><b>account</b> none</li>
+            <li><b>Smart Cleanup</b> on this Mac unless you pick a server</li>
+        </ul>
     </div>
 </section>
 
-<section class="section configuration" id="configuration" aria-labelledby="configuration-title">
+<section class="section configuration" id="features" aria-labelledby="features-title">
     <div class="shell">
         <div class="section-head">
-            <p class="section-tag">a focused tool, with real controls</p>
-            <h2 class="section-title" id="configuration-title">Make the small details yours.</h2>
-            <p class="section-lede">VocaMac keeps its surface compact while giving you control over the parts that change daily use.</p>
+            <h2 class="section-title" id="features-title">Make it fit your hands.</h2>
         </div>
-        <div class="config-grid">
-            <article class="config-item reveal"><span class="card-icon">{{ partial "icon.html" "hotkey" }}</span><h3>Hotkeys and modes</h3><p>Choose push-to-talk or double-tap toggle, then keep a shortcut that fits your hands.</p><a href="/features/push-to-talk/">Explore activation <span class="btn-arrow" aria-hidden="true">→</span></a></article>
-            <article class="config-item reveal"><span class="card-icon">{{ partial "icon.html" "chip" }}</span><h3>Models and language</h3><p>Pick a local model and let it follow automatic language detection or a language hint.</p><a href="/features/smart-model-selection/">Explore model choice <span class="btn-arrow" aria-hidden="true">→</span></a></article>
-            <article class="config-item reveal"><span class="card-icon">{{ partial "icon.html" "levels" }}</span><h3>Microphone and feedback</h3><p>Choose the input device and use menu-bar, audio-level, or cursor feedback when you need it.</p><a href="/features/visual-feedback/">Explore feedback <span class="btn-arrow" aria-hidden="true">→</span></a></article>
-            <article class="config-item reveal"><span class="card-icon">{{ partial "icon.html" "vocabulary" }}</span><h3>Your vocabulary</h3><p>Add names and terms that matter to you. Every engine applies your spellings; Whisper, Parakeet, and Apple Speech also use them as recognition hints.</p><a href="/features/custom-vocabulary/">Explore vocabulary <span class="btn-arrow" aria-hidden="true">→</span></a></article>
-        </div>
+        <ul class="feature-tiles">
+            <li><a class="feature-tile reveal" href="/features/push-to-talk/"><span class="card-icon">{{ partial "icon.html" "hotkey" }}</span><span>Hold to talk</span></a></li>
+            <li><a class="feature-tile reveal" href="/features/custom-vocabulary/"><span class="card-icon">{{ partial "icon.html" "vocabulary" }}</span><span>Spells your names</span></a></li>
+            <li><a class="feature-tile reveal" href="/features/visual-feedback/"><span class="card-icon">{{ partial "icon.html" "levels" }}</span><span>See it listening</span></a></li>
+            <li><a class="feature-tile reveal" href="/features/command-mode/"><span class="card-icon">{{ partial "icon.html" "spark" }}</span><span>Edit by voice</span></a></li>
+            <li><a class="feature-tile reveal" href="/features/writing-styles/"><span class="card-icon">{{ partial "icon.html" "sliders" }}</span><span>Styles per app</span></a></li>
+            <li><a class="feature-tile reveal" href="/features/transcribe-audio-files/"><span class="card-icon">{{ partial "icon.html" "download" }}</span><span>Transcribe audio files</span></a></li>
+        </ul>
+        <p class="section-link"><a href="/features/">All features <span class="btn-arrow" aria-hidden="true">→</span></a></p>
     </div>
 </section>
 
@@ -291,108 +328,80 @@
         <div class="section-head">
             <p class="section-tag">{{ $p.stable.status }} · {{ $p.stable.tag }}</p>
             <h2 class="section-title" id="install-title">Pick your way in.</h2>
-            <p class="section-lede">The signed release is ready for {{ $p.requirements.osShort }} and {{ $p.requirements.arch }}. A first model download may need an internet connection.</p>
         </div>
-        <div class="install-grid">
-            <article class="install-card install-card-primary reveal">
-                <span class="card-icon">{{ partial "icon.html" "terminal" }}</span>
-                <span class="install-label">recommended / Homebrew</span>
-                <h3>Install from the tap</h3>
-                <p>Use the cask when you want upgrades to fit into your normal Mac workflow.</p>
+
+        {{- /* Same pattern as the privacy switch: every method shows without
+           JavaScript; with it, one method at a time. */}}
+        <div class="install-picker" data-switch>
+            <div class="switch-choices" role="group" aria-label="Install method" data-switch-controls hidden>
+                <button class="switch-choice" type="button" data-switch-button aria-controls="install-brew" aria-pressed="true">{{ partial "icon.html" "terminal" }} Homebrew</button>
+                <button class="switch-choice" type="button" data-switch-button aria-controls="install-dmg" aria-pressed="false">{{ partial "icon.html" "download" }} DMG</button>
+                <button class="switch-choice" type="button" data-switch-button aria-controls="install-source" aria-pressed="false">{{ partial "icon.html" "code" }} Source</button>
+            </div>
+
+            <div class="install-panel" id="install-brew" data-switch-panel>
                 <div class="code-block" data-copy>
-                    <pre><code><span class="prompt">$ </span>brew tap vocahq/vocamac
-<span class="prompt">$ </span>brew trust vocahq/vocamac
-<span class="prompt">$ </span>brew install --cask vocamac</code></pre>
+                    <pre><code><span class="prompt">$ </span>{{ $p.brew.tap }}
+<span class="prompt">$ </span>{{ $p.brew.trust }}
+<span class="prompt">$ </span>{{ $p.brew.install }}</code></pre>
                 </div>
                 <p class="install-detail">Updates: <code>{{ $p.brew.upgrade }}</code></p>
-                <a class="text-link" href="{{ $p.links.homebrewDoc }}">Read the Homebrew guide <span class="btn-arrow" aria-hidden="true">↗</span></a>
-            </article>
-            <article class="install-card reveal">
-                <span class="card-icon">{{ partial "icon.html" "download" }}</span>
-                <span class="install-label">no terminal required / DMG</span>
-                <h3>Download the signed app</h3>
-                <p>Open the latest DMG, drag VocaMac to Applications, and launch it from Spotlight.</p>
+                <a class="text-link" href="{{ $p.links.homebrewDoc }}">Homebrew guide <span class="btn-arrow" aria-hidden="true">↗</span></a>
+            </div>
+
+            <div class="install-panel" id="install-dmg" data-switch-panel>
                 <a class="btn btn-primary" href="{{ $p.stable.dmgURL }}">{{ partial "brandmark.html" "apple" }}Download {{ $p.stable.tag }} DMG <span class="btn-arrow btn-arrow-down" aria-hidden="true">↓</span></a>
-                <p class="install-detail">{{ $p.stable.dmg }} · {{ $p.stable.dmgSize }} · {{ $p.requirements.signing }}</p>
-                <a class="text-link" href="{{ $p.stable.releasesURL }}">See releases and checksums <span class="btn-arrow" aria-hidden="true">↗</span></a>
-            </article>
-        </div>
-        <details class="source-install">
-            <summary>Build from source</summary>
-            <p>For contributors and people who prefer to build locally. Ad-hoc builds may require permissions again after a rebuild.</p>
-            <div class="code-block" data-copy>
-                <pre><code><span class="prompt">$ </span>git clone {{ $p.links.repo }}.git
+                <p class="install-detail">{{ $p.stable.dmgSize }} · {{ $p.requirements.signing }}</p>
+                <a class="text-link" href="{{ $p.stable.releasesURL }}">Releases and checksums <span class="btn-arrow" aria-hidden="true">↗</span></a>
+            </div>
+
+            <div class="install-panel" id="install-source" data-switch-panel>
+                <div class="code-block" data-copy>
+                    <pre><code><span class="prompt">$ </span>git clone {{ $p.links.repo }}.git
 <span class="prompt">$ </span>cd vocamac
 <span class="prompt">$ </span>make install</code></pre>
+                </div>
+                <a class="text-link" href="{{ $p.links.repo }}/blob/main/docs/INSTALL.md#build-from-source">Build notes <span class="btn-arrow" aria-hidden="true">↗</span></a>
             </div>
-            <a class="text-link" href="{{ $p.links.repo }}/blob/main/docs/INSTALL.md#build-from-source">Read the build notes <span class="btn-arrow" aria-hidden="true">↗</span></a>
-        </details>
+        </div>
+
         <dl class="requirements">
-            <div class="requirement"><dt>System</dt><dd>{{ $p.requirements.os }}</dd></div>
-            <div class="requirement"><dt>Hardware</dt><dd>{{ $p.requirements.archNote }}</dd></div>
             <div class="requirement"><dt>Permissions</dt><dd>{{ delimit $p.requirements.permissions ", " }}</dd></div>
-            <div class="requirement"><dt>License</dt><dd>{{ $p.license.name }}</dd></div>
         </dl>
-    </div>
-</section>
 
-<section class="section deploy-section" id="managed-macs" aria-labelledby="deploy-title">
-    <div class="shell deploy-layout">
-        <div class="deploy-copy">
-            <p class="section-tag">for IT teams</p>
-            <h2 class="section-title" id="deploy-title">Deploying to a fleet of Macs?</h2>
-            <p class="section-lede">Accessibility needs an administrator to unlock, and the person using a managed Mac usually isn't one. An MDM privacy profile grants it ahead of time, so VocaMac arrives ready to use.</p>
-            <ul class="deploy-points">
-                <li>A PPPC payload for Jamf, Kandji, Mosyle, Intune, or anything else that pushes profiles</li>
-                <li>Accessibility and Input Monitoring approved before the first launch — no admin password</li>
-                <li>Only the microphone prompt is left to the person at the keyboard; Apple allows no other way</li>
-            </ul>
-            <a class="btn btn-primary" href="/enterprise/">Read the managed Macs guide <span class="btn-arrow" aria-hidden="true">→</span></a>
-        </div>
-        <figure class="deploy-glyph">
-            <img src="/brand/vocamac-enterprise-security.svg" alt="" width="200" height="200" loading="lazy" decoding="async">
-        </figure>
-    </div>
-</section>
-
-<section class="section open-source" id="open-source" aria-labelledby="open-title">
-    <div class="shell oss-layout">
-        <div>
-            <p class="section-tag">open source by default</p>
-            <h2 class="section-title" id="open-title">A small Mac utility with nothing to hide.</h2>
-            <p class="section-lede">Read the source, inspect the release, or help shape the next build. VocaMac is part of the wider Voca family of native tools.</p>
-            <div class="oss-links"><a href="{{ $p.links.repo }}">Source on GitHub <span class="btn-arrow" aria-hidden="true">↗</span></a><a href="{{ $p.links.issues }}">Issues and ideas <span class="btn-arrow" aria-hidden="true">↗</span></a><a href="{{ $p.links.license }}">{{ $p.license.id }} <span class="btn-arrow" aria-hidden="true">↗</span></a></div>
-        </div>
-        <a class="family-link" href="{{ $p.links.vocahq }}"><img src="/brand/voca-logo.svg" alt="" width="22" height="22"> Explore the Voca family <span class="btn-arrow" aria-hidden="true">↗</span></a>
+        <p class="it-line" id="managed-macs"><span class="card-icon">{{ partial "icon.html" "shield" }}</span><span>Rolling out to managed Macs? <a href="/enterprise/">Read the MDM guide <span class="btn-arrow" aria-hidden="true">→</span></a></span></p>
     </div>
 </section>
 
 <section class="section faq-section" id="faq" aria-labelledby="faq-title">
     <div class="shell">
         <div class="section-head">
-            <p class="section-tag">questions, answered plainly</p>
-            <h2 class="section-title" id="faq-title">The useful bits before you install.</h2>
+            <p class="section-tag">questions</p>
+            <h2 class="section-title" id="faq-title">The useful bits.</h2>
         </div>
         <div class="faq" data-faq>
-            <details open><summary>Does my voice leave my Mac?</summary><p>Not by default. Audio is passed to the selected on-device speech-to-text model, and VocaMac does not send dictation audio to a Voca cloud service. If you choose <a href="/features/custom-endpoint/">Custom Endpoint</a>, each recording is sent to the server you configured; keep that server on localhost, a trusted LAN, or Tailscale, or reach it over HTTPS. Model downloads and update checks are separate network actions.</p></details>
-            <details><summary>Do I need internet access?</summary><p>You need internet access to download the app or a model that is not on your Mac yet. After the model is available, on-device transcription can work offline. VocaMac also checks GitHub for application updates on launch when the last check is older than 24 hours; that launch-time check cannot be turned off.</p></details>
-            <details><summary>Which Macs can run VocaMac?</summary><p>The current release supports {{ $p.requirements.os }} on {{ $p.requirements.arch }}. Intel Macs are not supported by the released arm64 build.</p></details>
-            <details><summary>How is this different from the dictation built into macOS?</summary><p>{{ $p.appleDictation.os }} adds {{ $p.appleDictation.name }}, which also runs on the Mac, but needs {{ $p.appleDictation.requirement }}. VocaMac runs on every Apple Silicon Mac with {{ $p.requirements.osShort }}, including M1 and M2 Macs with 8 GB. It also lets you choose the speech model, keeps a personal dictionary, formats text per app, and edits selected text by voice with <a href="/features/command-mode/">Command Mode</a>.</p></details>
-            <details><summary>Why does VocaMac need permissions?</summary><p>Microphone access captures speech. Accessibility and Input Monitoring let the menu-bar app hear its configured shortcut and insert the resulting text into the app where you are working. Secure fields and individual apps can still restrict insertion.</p></details>
-            <details><summary>Can IT deploy VocaMac to managed Macs?</summary><p>Yes. Accessibility and Input Monitoring can be pre-approved with an MDM privacy profile, so nobody needs an administrator password to get started. The microphone prompt still has to be accepted by the person using the Mac — Apple does not let a profile grant that one. See <a href="/enterprise/">VocaMac for managed Macs</a>.</p></details>
-            <details><summary>Which model should I choose?</summary><p>Setup suggests one from your language and your Mac's memory: Parakeet Unified for English (Parakeet 110M where it doesn't fit), GigaAM v3 for Russian, SenseVoice for Chinese, Japanese, or Korean, Parakeet v3 for its other European languages, and Whisper Small for other languages or when you switch between them. You can change models at any time in Settings.</p></details>
-            <details><summary>What is available beyond Whisper?</summary><p>{{ $p.stable.tag }} includes Parakeet and Nemotron (NVIDIA models on the Apple Neural Engine, plus SenseVoice there), Apple Speech (the macOS 26+ system engine), and sherpa-onnx (CPU-only specialized models: Moonshine, SenseVoice, GigaAM v3, Qwen3 ASR 0.6B, and Cohere Transcribe). See the model table above and the release notes for language and macOS requirements.</p></details>
+            <details open><summary>Does my voice leave my Mac?</summary><p>Not by default. Audio goes to the selected on-device model, not to a Voca cloud service. If you choose <a href="/features/custom-endpoint/">Custom Endpoint</a>, each recording goes to the server you configured.</p></details>
+            <details><summary>Do I need internet access?</summary><p>Only for model downloads, app downloads and updates. After that, on-device transcription can work offline. VocaMac checks GitHub for updates on launch when the last check is over 24 hours old; that check cannot be turned off.</p></details>
+            <details><summary>Which Macs can run VocaMac?</summary><p>{{ $p.requirements.arch }} Macs on {{ $p.requirements.os }}. No Intel build.</p></details>
+            <details><summary>How is this different from the dictation built into macOS?</summary><p>{{ $p.appleDictation.os }} adds {{ $p.appleDictation.name }}, which also runs on the Mac but needs {{ $p.appleDictation.requirement }}. VocaMac runs on every Apple Silicon Mac with {{ $p.requirements.osShort }} and lets you choose the model.</p></details>
         </div>
     </div>
 </section>
 
-<section class="final-cta" aria-labelledby="final-title">
+<section class="section family-section" id="family" aria-labelledby="family-title">
     <div class="shell">
-        <p class="section-tag">ready when you are</p>
-        <h2 id="final-title">Let your voice stay close to the work.</h2>
-        <p>Install VocaMac, choose a model, and put the words where your cursor already is.</p>
-        <div class="hero-actions"><a class="btn btn-primary" href="#install">Get VocaMac <span class="btn-arrow btn-arrow-down" aria-hidden="true">↓</span></a><a class="btn btn-secondary" href="/screenshots/">See the product <span class="btn-arrow" aria-hidden="true">→</span></a></div>
-        <div class="hero-proof"><span>{{ $p.requirements.osShort }}</span><span>{{ $p.requirements.arch }}</span><span>{{ $p.license.id }}</span></div>
+        <div class="family-head">
+            <h2 class="family-title" id="family-title">Part of the Voca family</h2>
+            <a class="text-link" href="{{ $p.links.vocahq }}">vocahq.com <span class="btn-arrow" aria-hidden="true">↗</span></a>
+        </div>
+        <ul class="family-strip">
+            <li><a href="https://vocalinux.com/"><strong>VocaLinux</strong><small>available</small></a></li>
+            <li class="is-current"><span aria-current="page"><strong>VocaMac</strong><small>{{ lower $p.stable.status }}</small></span></li>
+            <li><a href="https://vocawin.com/"><strong>VocaWin</strong><small>beta</small></a></li>
+            <li><a href="https://vocaphone.vocahq.com/"><strong>VocaPhone</strong><small>android beta / ios testflight</small></a></li>
+            <li><a href="https://vocagateway.vocahq.com/"><strong>VocaGateway</strong><small>beta</small></a></li>
+        </ul>
     </div>
 </section>
+
 {{ end }}

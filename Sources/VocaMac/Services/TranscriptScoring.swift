@@ -164,11 +164,26 @@ enum TranscriptScoring {
         var punctuation = MarkAgreement()
         /// A capital first letter.
         var capitalization = MarkAgreement()
+        /// A full stop where the reference has no mark or a comma: a pause
+        /// written as a sentence end ("call her. But").
+        var falseStops = 0
+        /// A sentence end the reference has and the hypothesis wrote as
+        /// nothing or a comma: two sentences run together.
+        var missedStops = 0
+        /// A capital on a word the reference writes in lowercase ("her, But").
+        var wrongCapitals = 0
+        /// A lowercase word the reference capitalises: a sentence start, a
+        /// name, or "I".
+        var missedCapitals = 0
 
         static func + (lhs: Formatting, rhs: Formatting) -> Formatting {
             Formatting(
                 punctuation: lhs.punctuation + rhs.punctuation,
-                capitalization: lhs.capitalization + rhs.capitalization
+                capitalization: lhs.capitalization + rhs.capitalization,
+                falseStops: lhs.falseStops + rhs.falseStops,
+                missedStops: lhs.missedStops + rhs.missedStops,
+                wrongCapitals: lhs.wrongCapitals + rhs.wrongCapitals,
+                missedCapitals: lhs.missedCapitals + rhs.missedCapitals
             )
         }
     }
@@ -190,6 +205,14 @@ enum TranscriptScoring {
             if expected.isCapitalized { result.capitalization.referenceMarks += 1 }
             if actual.isCapitalized { result.capitalization.hypothesisMarks += 1 }
             if expected.isCapitalized, actual.isCapitalized { result.capitalization.agreements += 1 }
+            let expectedStop = expected.trailingMark == "."
+            let actualStop = actual.trailingMark == "."
+            let expectedSoft = expected.trailingMark == nil || expected.trailingMark == ","
+            let actualSoft = actual.trailingMark == nil || actual.trailingMark == ","
+            if actualStop, expectedSoft { result.falseStops += 1 }
+            if expectedStop, actualSoft { result.missedStops += 1 }
+            if actual.isCapitalized, !expected.isCapitalized { result.wrongCapitals += 1 }
+            if expected.isCapitalized, !actual.isCapitalized { result.missedCapitals += 1 }
         }
         return result
     }

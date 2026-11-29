@@ -2772,7 +2772,7 @@ final class AppState: ObservableObject {
             trailingSpace: false, preview: true,
             numbers: numberWriting, numberSymbols: numberSymbols, spokenEmoji: spokenEmoji,
             skipWhenClean: skipCleanDictations, laysOutParagraphs: pauseParagraphs,
-            spokenLanguages: spokenLanguages
+            repairsPauseStops: repairsPauseStops, spokenLanguages: spokenLanguages
         )
         return CleanupTryResult(
             input: text, text: output.text, summary: output.summary,
@@ -3244,7 +3244,7 @@ extension AppState {
                     ),
                     numbers: numberWriting, numberSymbols: numberSymbols, spokenEmoji: spokenEmoji,
                     skipWhenClean: skipCleanDictations, laysOutParagraphs: laysOutParagraphs,
-                    spokenLanguages: spokenLanguages
+                    repairsPauseStops: repairsPauseStops, spokenLanguages: spokenLanguages
                 )
             }
             historyStore.recordRetry(

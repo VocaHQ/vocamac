@@ -29,6 +29,17 @@ final class CleanupNeedTests: XCTestCase {
         XCTAssertNotNil(reason("Show it on my web website.", technical: true))
     }
 
+    /// A stop the rules couldn't settle goes to the model; an abbreviation
+    /// is not a lowercase sentence start; a lowercase "i" is a rule's job.
+    func testPossiblePauseStopsGoToTheModel() {
+        XCTAssertEqual(reason("I was going to call her. But the line was busy."), "possible pause stop")
+        XCTAssertEqual(reason("I stayed home. Because I was tired, I slept."), "possible pause stop")
+        XCTAssertNil(reason("We meet at 5 p.m. and then we leave."))
+        XCTAssertNil(reason("Use a linter, e.g. the one we picked."))
+        XCTAssertEqual(reason("It works. then we ship."), "sentence starts in lower case")
+        XCTAssertNil(reason("Call her. Then send the plan."))
+    }
+
     func testOrdinaryShortWordsAreNotStutters() {
         XCTAssertNil(reason("We go to today's meeting in an hour."))
         XCTAssertNil(reason("It is in inside the box."))
@@ -47,7 +58,9 @@ final class CleanupNeedTests: XCTestCase {
         XCTAssertNotNil(reason("Send it to the team comma then archive it."))
         XCTAssertNotNil(reason("It is four twenty five."))
         XCTAssertNotNil(reason("My name is spelled V O C A."))
-        XCTAssertNotNil(reason("Then i went home."))
+        // A lowercase "i" is capitalised by a rule before this check
+        // (`PronounCasing`), so it no longer costs a model pass.
+        XCTAssertNil(reason("Then i went home."))
         // "one" is a pronoun far more often than a number.
         XCTAssertNil(reason("I will take that one."))
     }

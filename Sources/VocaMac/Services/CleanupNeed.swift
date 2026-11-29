@@ -45,7 +45,9 @@ enum CleanupNeed {
             if let filler = firstFiller(in: words) { return "possible filler (\(filler))" }
             if let opener = firstOpener(in: trimmed) { return "possible filler (\(opener))" }
             if hasRepeat(words) { return "repeated words" }
-            if words.contains(where: { $0.count == 1 && $0 != "a" && $0 != "i" && $0.allSatisfy(\.isLetter) }) {
+            // "p.m." and "e.g." are not stray letters.
+            let undotted = trimmed.replacingOccurrences(of: #"(?:\p{L}\.){2,}"#, with: " ", options: .regularExpression)
+            if Self.words(undotted).contains(where: { $0.count == 1 && $0 != "a" && $0 != "i" && $0.allSatisfy(\.isLetter) }) {
                 return "stray letter"
             }
             if trimmed.contains("--") || matches(#"\p{L}-(?:\s|$)"#, trimmed) { return "cut-off word" }
@@ -59,7 +61,8 @@ enum CleanupNeed {
         if let mark = firstMatch(dictatedMarks, in: words) { return "dictated punctuation (\(mark))" }
         if hasSpelledNumber(words) { return "number spelled out" }
         if matches(#"(?:^|\s)\p{L}(?:\s+\p{L}){2,}(?:\s|$)"#, trimmed) { return "spelled-out letters" }
-        if matches(#"(?:^|[\s(])i(?:[\s,.!?']|$)"#, trimmed) { return "lowercase “i”" }
+        // A lowercase "i" is capitalised by a rule now (`PronounCasing`).
+        if level != .none, FalseStopRepair.hasUnsettledStop(trimmed) { return "possible pause stop" }
         return punctuationProblem(trimmed)
     }
 
@@ -197,7 +200,9 @@ enum CleanupNeed {
         guard endsSentence else { return "no closing punctuation" }
         // The sentence splitter reads "passed. then" as one sentence with an
         // abbreviation in it, so look for the lower-case start directly.
-        if matches(#"[.!?]\s+\p{Ll}"#, text) { return "sentence starts in lower case" }
+        // Not after an abbreviation or an ellipsis: "5 p.m. and then" is
+        // one sentence, and the formatter leaves it in lower case.
+        if hasLowercaseSentenceStart(text) { return "sentence starts in lower case" }
 
         for sentence in CleanupContext.sentences(text) {
             let body = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -208,6 +213,14 @@ enum CleanupNeed {
             if words(body).count > longestSentenceWords { return "long sentence" }
         }
         return nil
+    }
+
+    private static func hasLowercaseSentenceStart(_ text: String) -> Bool {
+        let ns = text as NSString
+        return RewriteValidation.matches(#"\S*[.!?](?=\s+\p{Ll})"#, in: text).contains { range in
+            let word = Substring(ns.substring(with: range))
+            return word.last != "." || !SentenceAbbreviations.isNonTerminal(word)
+        }
     }
 
     private static func isPlaceholder(_ scalar: Unicode.Scalar) -> Bool {

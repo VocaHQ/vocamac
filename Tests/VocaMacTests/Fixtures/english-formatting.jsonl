@@ -1,0 +1,10 @@
+{"raw": "I was going to check the. Logs before lunch.", "expected": "I was going to check the logs before lunch.", "note": "pause after an article"}
+{"raw": "I stayed home. Because the server was down.", "expected": "I stayed home because the server was down.", "note": "lone dependent clause"}
+{"raw": "We can meet this week. But not today.", "expected": "We can meet this week, but not today.", "note": "verbless phrase after but"}
+{"raw": "I was going to call her. But the line was busy.", "expected": "I was going to call her. But the line was busy.", "note": "full clause after but: left to the model"}
+{"raw": "meet at 5 p.m. and then we leave", "expected": "Meet at 5 p.m. and then we leave", "note": "no capital after p.m."}
+{"raw": "use a linter, e.g. the one we picked", "expected": "Use a linter, e.g. the one we picked", "note": "no capital after e.g."}
+{"raw": "wait... maybe we should not", "expected": "Wait... maybe we should not", "note": "no capital after an ellipsis"}
+{"raw": "i think i'll ship it today", "expected": "I think I'll ship it today", "note": "pronoun I without the model"}
+{"raw": "Ask Dr. Patel. Then ship it.", "expected": "Ask Dr. Patel. Then ship it.", "note": "title and real sentence end kept"}
+{"raw": "Okay. Which one do you want?", "expected": "Okay. Which one do you want?", "note": "question stays"}

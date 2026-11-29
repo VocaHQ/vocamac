@@ -38,6 +38,38 @@ final class InsertionFitTests: XCTestCase {
         XCTAssertEqual(fit("But not today.", before: "Sure "), .init(text: "but not today.", leadingSpace: false))
     }
 
+    /// Dictating into the middle of a sentence: the text after the caret
+    /// goes on in lowercase, so the dictation's full stop would split it.
+    func testTheFullStopGoesBeforeTheRestOfASentence() {
+        XCTAssertEqual(fit("We should ship. ", before: "I think ", after: "the plan works").text, "we should ship ")
+        XCTAssertEqual(fit("We should ship.", before: "", after: "today").text, "We should ship ")
+        // Not before a capital, punctuation or nothing; not a "?"; not two sentences.
+        XCTAssertEqual(fit("We should ship.", before: "", after: "Today").text, "We should ship. ")
+        XCTAssertEqual(fit("We should ship.", before: "", after: "").text, "We should ship.")
+        XCTAssertEqual(fit("Should we ship?", before: "", after: "today").text, "Should we ship? ")
+        XCTAssertEqual(fit("Ship it. Then rest.", before: "", after: "later").text, "Ship it. Then rest. ")
+        XCTAssertEqual(fit("We should ship...", before: "", after: "today").text, "We should ship... ")
+        XCTAssertEqual(fit("Meet at 5 p.m.", before: "", after: "today").text, "Meet at 5 p.m. ")
+    }
+
+    /// Beyond the everyday list, a continued sentence's first word loses its
+    /// capital when the tagger reads it as a verb or another function word
+    /// and it is an ordinary word. Nouns and names keep it.
+    func testAContinuedSentenceLowercasesTaggedFunctionWords() {
+        let known: Set<String> = ["quickly", "deployment", "deployed"]
+        func fit(_ text: String, before: String) -> String {
+            InsertionFit.fit(text, into: InsertionContext(field: .multiLine, before: before, after: nil),
+                             capitalizes: true, mirrorsRegister: false, isKnownWord: { known.contains($0) }).text
+        }
+        XCTAssertEqual(fit("Quickly, before lunch.", before: "We need to fix it "), "quickly, before lunch.")
+        XCTAssertEqual(fit("Deployed it yesterday.", before: "I think we "), "deployed it yesterday.")
+        // The caret right after a word: the space to be typed is part of what is read.
+        XCTAssertEqual(fit("Deployed it yesterday.", before: "I think we"), "deployed it yesterday.")
+        XCTAssertEqual(fit("Deployment is done.", before: "I think the "), "Deployment is done.")
+        XCTAssertEqual(fit("Priya said so.", before: "I think "), "Priya said so.")
+        XCTAssertEqual(fit("May works.", before: "I think "), "May works.")
+    }
+
     func testANameKeepsItsCapitalMidSentence() {
         XCTAssertEqual(fit("John is coming.", before: "I think"), .init(text: "John is coming.", leadingSpace: true))
         XCTAssertEqual(fit("May works for me.", before: "Let's meet in"), .init(text: "May works for me.", leadingSpace: true))

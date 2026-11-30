@@ -160,7 +160,7 @@ extension ModelSize {
         case .moonshineTiny:             return "A tiny English model for Macs short on memory."
         case .moonshineBase:             return "A small English model, more accurate than Moonshine Tiny."
         case .senseVoiceSmall:           return "Chinese, Cantonese, English, Japanese, and Korean."
-        case .senseVoiceNeuralEngine:    return "SenseVoice on the Neural Engine: faster, and up to 100 s in one pass."
+        case .senseVoiceNeuralEngine:    return "SenseVoice on the Neural Engine: faster, and up to 30 s in one pass."
         case .gigaamV3:                  return "A Russian specialist that adds punctuation."
         case .canary180mFlash:           return "Kept for older settings. Parakeet v3 is faster in Spanish, German and French, and more accurate across the three."
         case .qwen3Asr06B:               return "30 languages, including Hindi, Arabic, and Thai."

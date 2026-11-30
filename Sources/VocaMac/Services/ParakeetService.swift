@@ -479,7 +479,7 @@ final class ParakeetService: @unchecked Sendable {
 
 extension ParakeetService {
 
-    /// Decode a recording with SenseVoice in windows of up to 100 s, joined
+    /// Decode a recording with SenseVoice in windows of up to 30 s, joined
     /// the way process-while-speaking pieces are (no space between two
     /// unspaced-script pieces). A window the model calls `nospeech` adds
     /// nothing. The language is the first one the model named.
@@ -491,7 +491,7 @@ extension ParakeetService {
         var language: String?
         for window in SenseVoiceNeuralEngineModel.windows(for: audio) {
             try Task.checkCancellation()
-            let result = try await manager.transcribeDetailed(audio: Array(audio[window]))
+            let result = try await manager.transcribeDetailed(audio: SenseVoiceNeuralEngineModel.passInput(audio[window]))
             if result.language == "nospeech" { continue }
             if language == nil { language = result.language }
             pieces.append(result.text)

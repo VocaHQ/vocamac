@@ -224,7 +224,11 @@ enum PauseParagraphs {
     /// ("But…", "Because…"). A paragraph break there would put the repair
     /// (`FalseStopRepair`) and the model out of reach.
     static func mayBePauseStop(after index: Int, in text: String, words: [TextWord]) -> Bool {
-        let word = String(text[words[index].range]).dropLast()
+        // A full stop only: a "?" or "!" is the speaker's own sentence end,
+        // and the repair never joins one.
+        let written = String(text[words[index].range])
+        guard written.last == ".", !written.hasSuffix("..") else { return false }
+        let word = written.dropLast()
         if word == word.lowercased(), FalseStopRepair.unendingWords.contains(String(word)) { return true }
         guard index + 1 < words.count else { return false }
         let next = words[index + 1].key

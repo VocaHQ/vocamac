@@ -45,8 +45,10 @@ enum PronounCasing {
     private static func namesTheLetter(_ range: NSRange, in text: NSString) -> Bool {
         let head = text.substring(to: range.location)
         let tail = text.substring(from: NSMaxRange(range))
-        if let before = head.split(whereSeparator: { !$0.isLetter }).last?.lowercased(),
-           letterWordsBefore.contains(before) { return true }
+        // Neighbouring words count only within the same phrase: across a
+        // comma or a full stop ("the letter, i think", "you and i. Is that
+        // right?") they belong to something else.
+        if let before = adjacentWord(in: head, atEnd: true), letterWordsBefore.contains(before) { return true }
         guard range.length == 1 else { return false }
         let quotes: Set<Character> = ["\"", "'", "“", "”", "‘", "’"]
         if let previous = head.last, let next = tail.first, quotes.contains(previous), quotes.contains(next) {
@@ -54,7 +56,16 @@ enum PronounCasing {
         }
         let lineStart = head.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).last ?? ""
         if lineStart.allSatisfy(\.isWhitespace), tail.first == "." { return true }
-        let after = tail.split(whereSeparator: { !$0.isLetter }).first?.lowercased()
-        return after.map(letterWordsAfter.contains) ?? false
+        return adjacentWord(in: tail, atEnd: false).map(letterWordsAfter.contains) ?? false
+    }
+
+    /// The word right next to the "i", lowercased: the last word of `text`
+    /// (`atEnd`) or its first, when only spaces separate it from the "i".
+    private static func adjacentWord(in text: String, atEnd: Bool) -> String? {
+        let pattern = atEnd ? #"(\p{L}+)[ \t]+$"# : #"^[ \t]+(\p{L}+)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let range = Range(match.range(at: 1), in: text) else { return nil }
+        return text[range].lowercased()
     }
 }

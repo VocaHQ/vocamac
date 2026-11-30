@@ -68,6 +68,19 @@ final class PauseParagraphsTests: XCTestCase {
         XCTAssertEqual(result, text)
     }
 
+    /// A question or exclamation before "But…" still takes the break: the
+    /// repair only ever joins a full stop.
+    func testAQuestionBeforeAJoiningWordStillBreaks() {
+        let first = "We shipped the new onboarding flow last week, so are the early numbers looking good?"
+        let second = "But we still need to decide who owns the billing migration before the end of the month."
+        let text = first + " " + second
+        let words = timedWords(text, gaps: [first.split(separator: " ").count - 1: 2.5])
+        let result = PauseParagraphs.apply(
+            to: text, segments: [TimedSegment(start: 0, end: 30, text: text, words: words)], audio: audio(for: words)
+        )
+        XCTAssertEqual(result, first + "\n\n" + second)
+    }
+
     func testShortPauseBetweenSentencesKeepsOneParagraph() {
         let words = timedWords(twoParagraphs, gaps: [firstParagraphEnd: 0.8])
         let result = PauseParagraphs.apply(

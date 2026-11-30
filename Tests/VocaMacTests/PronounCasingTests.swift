@@ -20,6 +20,9 @@ final class PronounCasingTests: XCTestCase {
         XCTAssertEqual(cased("it was better than i."), "it was better than I.")
         XCTAssertEqual(cased("she said \"i think so\""), "she said \"I think so\"")
         XCTAssertEqual(cased("i'd've come"), "I'd've come")
+        // Guard words across punctuation belong to another phrase.
+        XCTAssertEqual(cased("It was you and i. Is that right?"), "It was you and I. Is that right?")
+        XCTAssertEqual(cased("the letter, i think, is missing"), "the letter, I think, is missing")
     }
 
     func testOtherIsStay() {

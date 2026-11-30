@@ -8,3 +8,9 @@
 {"raw": "i think i'll ship it today", "expected": "I think I'll ship it today", "note": "pronoun I without the model"}
 {"raw": "Ask Dr. Patel. Then ship it.", "expected": "Ask Dr. Patel. Then ship it.", "note": "title and real sentence end kept"}
 {"raw": "Okay. Which one do you want?", "expected": "Okay. Which one do you want?", "note": "question stays"}
+{"raw": "We chose option A. The team agreed.", "expected": "We chose option A. The team agreed.", "note": "letter label is not the article"}
+{"raw": "I'll call her. At 5 p.m. we have the sync.", "expected": "I'll call her. At 5 p.m. we have the sync.", "note": "dotted word inside the next sentence"}
+{"raw": "The deploy is finished. On to the next one.", "expected": "The deploy is finished. On to the next one.", "note": "set phrase stays"}
+{"raw": "Oh my. That was close.", "expected": "Oh my. That was close.", "note": "short remark stays"}
+{"raw": "She has a Ph.D. in physics", "expected": "She has a Ph.D. in physics", "note": "no capital after Ph.D."}
+{"raw": "rename the variable i to index", "expected": "Rename the variable i to index", "note": "variable i stays lowercase"}

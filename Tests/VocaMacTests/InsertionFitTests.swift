@@ -7,6 +7,7 @@
 import XCTest
 @testable import VocaMac
 
+@MainActor
 final class InsertionFitTests: XCTestCase {
 
     private func fit(
@@ -50,6 +51,11 @@ final class InsertionFitTests: XCTestCase {
         XCTAssertEqual(fit("Ship it. Then rest.", before: "", after: "later").text, "Ship it. Then rest. ")
         XCTAssertEqual(fit("We should ship...", before: "", after: "today").text, "We should ship... ")
         XCTAssertEqual(fit("Meet at 5 p.m.", before: "", after: "today").text, "Meet at 5 p.m. ")
+        // Not before a web address, an email address, a file name or a label.
+        for after in ["https://", "www.exa", "a@b.com", "file.txt", "todo: x"] {
+            XCTAssertEqual(fit("Check this.", before: "", after: after).text.hasPrefix("Check this."), true, after)
+        }
+        XCTAssertEqual(fit("Check this.", before: "", after: "now, ok").text, "Check this ")
     }
 
     /// Beyond the everyday list, a continued sentence's first word loses its
@@ -68,6 +74,16 @@ final class InsertionFitTests: XCTestCase {
         XCTAssertEqual(fit("Deployment is done.", before: "I think the "), "Deployment is done.")
         XCTAssertEqual(fit("Priya said so.", before: "I think "), "Priya said so.")
         XCTAssertEqual(fit("May works.", before: "I think "), "May works.")
+    }
+
+    /// An empty field that reports its placeholder as its value, but not
+    /// typed text that happens to match it.
+    func testAPlaceholderCountsAsEmptyOnlyWithTheCaretAtTheStart() {
+        XCTAssertTrue(InsertionContext.isShowingPlaceholder(value: "Search", placeholder: "Search", location: 0, length: 0))
+        XCTAssertTrue(InsertionContext.isShowingPlaceholder(value: "Search", placeholder: "Search", location: nil, length: nil))
+        XCTAssertFalse(InsertionContext.isShowingPlaceholder(value: "Search", placeholder: "Search", location: 6, length: 0))
+        XCTAssertFalse(InsertionContext.isShowingPlaceholder(value: "Search", placeholder: "Find", location: 0, length: 0))
+        XCTAssertFalse(InsertionContext.isShowingPlaceholder(value: "", placeholder: "", location: 0, length: 0))
     }
 
     func testANameKeepsItsCapitalMidSentence() {

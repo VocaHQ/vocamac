@@ -20,6 +20,7 @@
 // never rewrites a sentence the way a language model can.
 
 import Foundation
+import NaturalLanguage
 
 struct DictionaryCorrection: Equatable {
     struct Change: Equatable {
@@ -159,7 +160,11 @@ enum DictionaryCorrector {
                 }
                 let range = span(of: window)
                 let spoken = source.substring(with: range)
-                let term = candidate.isUserTerm ? casedLike(spoken, term: candidate.term) : candidate.term
+                var term = candidate.isUserTerm ? casedLike(spoken, term: candidate.term) : candidate.term
+                if candidate.isUserTerm, length == 1,
+                   keepsOrdinaryWord(spoken, term: term, at: index, tokens: tokens, in: result.text, isKnownWord: isKnownWord) {
+                    term = spoken
+                }
                 if spoken != term {
                     edits.append((range, term))
                 }
@@ -327,6 +332,41 @@ enum DictionaryCorrector {
         }
         return length
     }
+
+    /// Whether a capitalised Dictionary term the engine heard as an ordinary
+    /// lowercase word stays lowercase: "move the cursor" with "Cursor"
+    /// listed. Only right after an article, possessive or demonstrative, and
+    /// not before a noun ("the Cursor team", "the Notion page" take the
+    /// term); anywhere else ("open notion", "in cursor") the term is written
+    /// as listed. A term that isn't an ordinary word ("Kubernetes") or isn't
+    /// plainly capitalised ("GitHub") is always written as listed.
+    static func keepsOrdinaryWord(
+        _ spoken: String, term: String, at index: Int, tokens: [Token], in text: String,
+        isKnownWord: (String) -> Bool
+    ) -> Bool {
+        guard let first = term.first, first.isUppercase, term.dropFirst().allSatisfy({ !$0.isUppercase }),
+              spoken == spoken.lowercased(), spoken == term.lowercased(), isKnownWord(spoken),
+              index > 0, determiners.contains(tokens[index - 1].text.lowercased()) else { return false }
+        let ns = text as NSString
+        let gapStart = NSMaxRange(tokens[index - 1].range)
+        let gap = ns.substring(with: NSRange(location: gapStart, length: tokens[index].range.location - gapStart))
+        guard gap.allSatisfy({ $0 == " " }) else { return false }
+        guard index + 1 < tokens.count else { return true }
+        let nextRange = tokens[index + 1].range
+        let between = ns.substring(with: NSRange(
+            location: NSMaxRange(tokens[index].range), length: nextRange.location - NSMaxRange(tokens[index].range)
+        ))
+        // Punctuation ends the phrase: "move the cursor, then…".
+        guard between.allSatisfy({ $0 == " " }), let next = Range(nextRange, in: text) else { return true }
+        let tagger = NLTagger(tagSchemes: [.lexicalClass])
+        tagger.string = text
+        tagger.setLanguage(.english, range: text.startIndex..<text.endIndex)
+        return tagger.tag(at: next.lowerBound, unit: .word, scheme: .lexicalClass).0 != .noun
+    }
+
+    private static let determiners: Set<String> = [
+        "the", "a", "an", "my", "your", "his", "her", "our", "their", "its", "this", "that", "these", "those",
+    ]
 
     private static func span(of window: ArraySlice<Token>) -> NSRange {
         guard let first = window.first?.range, let last = window.last?.range else {

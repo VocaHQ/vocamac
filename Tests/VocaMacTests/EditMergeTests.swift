@@ -28,6 +28,11 @@ final class EditMergeTests: XCTestCase {
         XCTAssertEqual(merge("I tried. I failed.", "I tried, i failed."), "I tried, I failed.")
         XCTAssertEqual(merge("It is done. But wait.", "It is done. but wait."), "It is done. But wait.")
         XCTAssertEqual(merge("Call me. Maybe later.", "Call me, maybe later."), "Call me, Maybe later.")
+        // A listed term keeps the speaker's spelling.
+        let listed = EditMerge.merge(original: "I updated the page. Notion is slow today.",
+                                     candidate: "I updated the page, notion is slow today.", level: .medium,
+                                     glossary: ["Notion"]) { _ in true }.text
+        XCTAssertEqual(listed, "I updated the page, Notion is slow today.")
     }
 
     func testStuttersAndFragmentsGoWhileTheRestStays() {

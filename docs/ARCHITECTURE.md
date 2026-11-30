@@ -149,9 +149,14 @@ to their own settings:
    `ChangeOfMindResolver`; prose only).
 7. English prose at every level but None: "i" → "I" (`PronounCasing`), and
    sentences the engine split at a thinking pause joined where the words prove
-   the stop wrong (`FalseStopRepair`; hidden default
-   `vocamac.formatting.pauseStopRepair` turns it off). A stop it can't settle
-   ("call her. But the line was busy.") is left for the model.
+   the stop wrong, or where the engine itself wrote the next word in
+   lowercase (`FalseStopRepair`; hidden default
+   `vocamac.formatting.pauseStopRepair` turns it off, together with the extra
+   model runs). A stop it can't settle ("call her. But the line was busy.")
+   is left for the model, and `PauseParagraphs` makes no paragraph break there.
+   With word timings (`PauseEvidence`, carried in `DictionaryContext`), a stop
+   spoken straight through is neither joined by a word rule nor sent to the
+   model for this reason.
 8. Personal Dictionary (`DictionaryCorrector`): replacements, near-misses and
    sound-alikes of the user's terms.
 9. Snippets, spoken emoji and spoken numbers (`SnippetExpander`,

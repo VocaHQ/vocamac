@@ -25,6 +25,25 @@ final class DictionaryCorrectorTests: XCTestCase {
         )
     }
 
+    // MARK: Terms that are ordinary words
+
+    /// "Cursor" in the Dictionary: "move the cursor" is the ordinary word,
+    /// "open cursor" and "the Cursor team" are the product.
+    func testACapitalisedTermThatIsAnOrdinaryWordKeepsItsLowercaseAfterAnArticle() {
+        func corrected(_ text: String) -> String {
+            DictionaryCorrector.correct(
+                text, context: DictionaryContext(vocabulary: ["Cursor", "Notion", "Kubernetes"], replacements: [],
+                                                 contextTerms: [], isKnownWord: { ["cursor", "notion"].contains($0) }),
+                allowIdentifierJoins: false
+            ).text
+        }
+        XCTAssertEqual(corrected("move the cursor to the end"), "move the cursor to the end")
+        XCTAssertEqual(corrected("I had a notion."), "I had a notion.")
+        XCTAssertEqual(corrected("open notion and cursor"), "open Notion and Cursor")
+        XCTAssertEqual(corrected("ask the cursor team"), "ask the Cursor team")
+        XCTAssertEqual(corrected("deploy the kubernetes cluster"), "deploy the Kubernetes cluster")
+    }
+
     // MARK: Screen identifiers
 
     func testAnOrdinaryWordIsNotRespelledAsAScreenIdentifier() {

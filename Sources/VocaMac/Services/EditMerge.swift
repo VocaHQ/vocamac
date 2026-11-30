@@ -111,7 +111,8 @@ enum EditMerge {
                 let openedSentence = o == 0 || [".", "!", "?"].contains(source[o - 1].text)
                 write(matchedCase(source[o], target[c], sentenceStart: endsSentence(output),
                                   joinsSentence: o > 0 && openedSentence && !endsSentence(output)
-                                      && joinsLowercase(source[o], target[c], names: names, isKnownWord: isKnownWord)),
+                                      && joinsLowercase(source[o], target[c], names: names, glossary: glossary,
+                                                        isKnownWord: isKnownWord)),
                       leading: source[o].leading)
                 if source[o].text != output[output.count - 1].token.text { applied += 1 }
                 index += 1
@@ -679,8 +680,10 @@ enum EditMerge {
     /// ("Will", "May", "Mark" read as names stay capitalised), "I", or a
     /// word with a capital inside it.
     private static func joinsLowercase(
-        _ original: Token, _ candidate: Token, names: Set<String>, isKnownWord: (String) -> Bool
+        _ original: Token, _ candidate: Token, names: Set<String>, glossary: [String], isKnownWord: (String) -> Bool
     ) -> Bool {
+        // A term the speaker listed ("Notion") is spelled as listed.
+        guard !glossary.contains(where: { $0.caseInsensitiveCompare(original.text) == .orderedSame }) else { return false }
         let lowered = original.text.lowercased()
         guard candidate.text == lowered, original.text != lowered,
               original.text.dropFirst() == lowered.dropFirst() else { return false }
@@ -689,12 +692,16 @@ enum EditMerge {
         return isKnownWord(lowered)
     }
 
-    /// Words that are names often enough to keep their capital mid-sentence.
+    /// Words that are names (of people, months, days or apps) often enough to
+    /// keep their capital mid-sentence.
     static let keepsCapital: Set<String> = [
         "may", "will", "mark", "bill", "pat", "sue", "rose", "june", "april", "august", "grace", "hope",
         "joy", "faith", "frank", "jack", "max", "art", "ray", "dawn", "summer", "victor", "chase",
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
         "january", "february", "march", "september", "october", "november", "december",
+        // Apps whose names are words; the tagger reads "Zoom" after "and then" as a verb.
+        "zoom", "slack", "signal", "teams", "notion", "linear", "excel", "stripe", "discord", "outlook", "keynote",
+        "safari",
     ]
 
     private static func endsSentence(_ output: [Emitted]) -> Bool {

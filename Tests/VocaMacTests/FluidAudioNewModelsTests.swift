@@ -145,6 +145,32 @@ final class FluidAudioNewModelsTests: XCTestCase {
         XCTAssertEqual(SenseVoiceNeuralEngineModel.windows(for: []), [])
     }
 
+    func testSenseVoiceWindowsFitThePreprocessor() {
+        // The recording from VocaHQ/vocamac#452: 511,826 samples (32 s) was
+        // sent in one pass and the preprocessor refused it (3,200...480,000).
+        XCTAssertEqual(SenseVoiceNeuralEngineModel.maxWindowSamples, 480_000)
+        for count in [480_000, 480_001, 511_826, 100 * 16_000, 1_600_000 + 7] {
+            let windows = SenseVoiceNeuralEngineModel.windows(for: [Float](repeating: 0.2, count: count))
+            XCTAssertGreaterThan(windows.count, count > 480_000 ? 1 : 0, "\(count) samples")
+            XCTAssertTrue(windows.allSatisfy { $0.count <= 480_000 }, "\(count) samples")
+            XCTAssertEqual(windows.first?.lowerBound, 0)
+            XCTAssertEqual(windows.last?.upperBound, count)
+            for window in windows {
+                let input = SenseVoiceNeuralEngineModel.passInput([Float](repeating: 0.2, count: count)[window])
+                XCTAssertTrue((3_200...480_000).contains(input.count), "\(count) samples, window \(window)")
+            }
+        }
+    }
+
+    func testSenseVoicePadsAShortWindowWithSilence() {
+        let input = SenseVoiceNeuralEngineModel.passInput([Float](repeating: 0.3, count: 1_000)[...])
+        XCTAssertEqual(input.count, 3_200)
+        XCTAssertEqual(Array(input.prefix(1_000)), [Float](repeating: 0.3, count: 1_000))
+        XCTAssertTrue(input.dropFirst(1_000).allSatisfy { $0 == 0 })
+        let long = [Float](repeating: 0.3, count: 16_000)
+        XCTAssertEqual(SenseVoiceNeuralEngineModel.passInput(long[...]), long, "long enough is unchanged")
+    }
+
     func testSenseVoiceLongAudioCutsAtTheQuietestPlace() {
         // 25 s of "speech" with a silent 0.1 s gap at 8.0 s; windows of 10 s
         // searching the last 4 s.

@@ -185,7 +185,7 @@ struct DictationOutputPipeline {
             : CleanupNeed.reason(
                 for: prepared.masked.text, level: prepared.effectiveLevel,
                 technical: plan.technical, isEnglish: prepared.isEnglishText,
-                checksPauseStops: options.repairsPauseStops
+                checksPauseStops: options.repairsPauseStops, pauses: options.dictionary?.pauses
             ) ?? (Self.usesBuiltInCleanupPrompt(options) ? "possible respelling or skip off" : "custom prompt")
         VocaLogger.info(.transcriptCleanup, "Cleanup model asked — \(need)")
 
@@ -194,7 +194,7 @@ struct DictationOutputPipeline {
         func needsModel(_ text: String) -> Bool {
             CleanupNeed.reason(
                 for: text, level: prepared.effectiveLevel, technical: plan.technical, isEnglish: prepared.isEnglishText,
-                checksPauseStops: options.repairsPauseStops
+                checksPauseStops: options.repairsPauseStops, pauses: options.dictionary?.pauses
             ) != nil || (!plan.glossary.isEmpty && Self.mayRespell(text, dictionary: options.dictionary))
         }
         let slices = Self.splittingParagraphs(pieces.count >= 2
@@ -558,7 +558,9 @@ struct DictationOutputPipeline {
                     ?? { SpellingOracle.shared.isKnownWord($0, language: "en") }
                 let terms = (options.dictionary?.vocabulary ?? []) + (options.dictionary?.contextTerms ?? [])
                     + (options.dictionary?.replacements ?? []).map(\.replacement)
-                let repair = FalseStopRepair.repair(input, terms: terms, isKnownWord: isKnownWord)
+                let repair = FalseStopRepair.repair(
+                    input, terms: terms, pauses: options.dictionary?.pauses, isKnownWord: isKnownWord
+                )
                 (input, joinedPauseStops) = (repair.text, repair.joined)
             }
         }
@@ -693,7 +695,7 @@ struct DictationOutputPipeline {
            technical || Self.usesBuiltInCleanupPrompt(options),
            CleanupNeed.reason(
                for: masked.text, level: effectiveLevel, technical: technical, isEnglish: prepared.isEnglishText,
-               checksPauseStops: options.repairsPauseStops
+               checksPauseStops: options.repairsPauseStops, pauses: options.dictionary?.pauses
            ) == nil,
            glossary.isEmpty || !Self.mayRespell(masked.text, dictionary: options.dictionary) {
             return .finished(text: fallback, summary: noting(technical

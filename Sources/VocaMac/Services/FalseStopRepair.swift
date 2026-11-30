@@ -48,7 +48,11 @@ enum FalseStopRepair {
     ///     the name tagger doesn't read it as a name.
     ///   - terms: The speaker's Dictionary and on-screen terms. One of them
     ///     after a removed stop keeps its capital ("the. Slack channel").
-    static func repair(_ text: String, terms: [String] = [], isKnownWord: (String) -> Bool) -> Result {
+    ///   - pauses: The engine's word timings. A stop spoken straight through
+    ///     is never joined by a word rule (`PauseEvidence`).
+    static func repair(
+        _ text: String, terms: [String] = [], pauses: PauseEvidence? = nil, isKnownWord: (String) -> Bool
+    ) -> Result {
         let keptTerms = Set(terms.flatMap { $0.split(separator: " ").map { $0.lowercased() } })
         var current = text
         var joined = 0
@@ -56,7 +60,11 @@ enum FalseStopRepair {
         // Left to right on the text as repaired so far, so in "milk. And
         // eggs. And bread." the second stop sees "milk and eggs" before it.
         while let stop = candidateStops(in: current).first(where: { $0.markOffset >= searchFrom }) {
-            guard let join = decide(stop, in: current, terms: keptTerms, isKnownWord: isKnownWord) else {
+            // The engine's own lowercase needs no pause: it says no sentence
+            // started there whatever the timing.
+            let vetoed = !stop.nextIsLowercase
+                && pauses.map { PauseEvidence.spokeThrough($0.gaps(in: current), wordEndingAt: stop.mark.upperBound) } == true
+            guard !vetoed, let join = decide(stop, in: current, terms: keptTerms, isKnownWord: isKnownWord) else {
                 searchFrom = stop.markOffset + 1
                 continue
             }
@@ -76,8 +84,11 @@ enum FalseStopRepair {
     /// settle: a statement that opens with a joining word ("But the line was
     /// busy."). The cleanup model judges it. A question or an exclamation
     /// ("Got it. But why?") is the speaker's own sentence.
-    static func hasUnsettledStop(_ text: String) -> Bool {
-        candidateStops(in: text).contains { stop in
+    static func hasUnsettledStop(_ text: String, pauses: PauseEvidence? = nil) -> Bool {
+        let gaps = pauses?.gaps(in: text) ?? [:]
+        return candidateStops(in: text).contains { stop in
+            // Spoken straight through: the engine's sentence end, not a pause.
+            guard !PauseEvidence.spokeThrough(gaps, wordEndingAt: stop.mark.upperBound) else { return false }
             let opener = String(text[stop.next]).lowercased()
             guard coordinators.contains(opener) || subordinators[opener] != nil
                     || modelOnlyOpeners.contains(opener) else { return false }

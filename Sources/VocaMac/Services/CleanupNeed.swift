@@ -29,12 +29,15 @@ enum CleanupNeed {
     ///     filler and punctuation is left alone.
     ///   - checksPauseStops: Send a stop the rules couldn't settle to the
     ///     model ("possible pause stop"). Off with the pause-stop repair.
+    ///   - pauses: The engine's word timings; a stop spoken straight through
+    ///     is not a possible pause stop.
     static func reason(
         for text: String,
         level: CleanupLevel,
         technical: Bool,
         isEnglish: Bool,
-        checksPauseStops: Bool = true
+        checksPauseStops: Bool = true,
+        pauses: PauseEvidence? = nil
     ) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard isEnglish else { return otherLanguageReason(trimmed, technical: technical) }
@@ -65,7 +68,7 @@ enum CleanupNeed {
         if hasSpelledNumber(words) { return "number spelled out" }
         if matches(#"(?:^|\s)\p{L}(?:\s+\p{L}){2,}(?:\s|$)"#, trimmed) { return "spelled-out letters" }
         // A lowercase "i" is capitalised by a rule now (`PronounCasing`).
-        if checksPauseStops, FalseStopRepair.hasUnsettledStop(trimmed) { return "possible pause stop" }
+        if checksPauseStops, FalseStopRepair.hasUnsettledStop(trimmed, pauses: pauses) { return "possible pause stop" }
         return punctuationProblem(trimmed)
     }
 

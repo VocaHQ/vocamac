@@ -154,6 +154,9 @@ to their own settings:
    `vocamac.formatting.pauseStopRepair` turns it off, together with the extra
    model runs). A stop it can't settle ("call her. But the line was busy.")
    is left for the model, and `PauseParagraphs` makes no paragraph break there.
+   With word timings (`PauseEvidence`, carried in `DictionaryContext`), a stop
+   spoken straight through is neither joined by a word rule nor sent to the
+   model for this reason.
 8. Personal Dictionary (`DictionaryCorrector`): replacements, near-misses and
    sound-alikes of the user's terms.
 9. Snippets, spoken emoji and spoken numbers (`SnippetExpander`,

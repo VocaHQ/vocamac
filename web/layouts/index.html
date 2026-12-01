@@ -373,7 +373,7 @@
         <h2 id="faq-title">The useful bits.</h2>
     </div>
     <div class="faq-list" data-faq>
-        <details open><summary>Does my voice leave my Mac?</summary><p>Not by default. The on-device model you picked transcribes it; there is no Voca speech cloud. With <a href="/features/custom-endpoint/">Custom Endpoint</a>, recordings go to the server you set up. Model downloads and the update check are the only other network use.</p></details>
+        <details open><summary>Does my voice leave my Mac?</summary><p>Not by default. The on-device model you picked transcribes it; there is no Voca speech cloud. With <a href="/features/custom-endpoint/">Custom Endpoint</a>, recordings go to the server you set up. Optional remote cleanup sends transcript text, never audio, to the endpoint you choose. Model downloads and the update check also use the network.</p></details>
         <details><summary>Do I need internet?</summary><p>Only to download the app and a model. Then dictation works offline. VocaMac checks GitHub for updates at launch, at most once a day.</p></details>
         <details><summary>How is it different from macOS dictation?</summary><p>{{ $p.appleDictation.os }}’s {{ $p.appleDictation.name }} also runs on the Mac, but needs {{ $p.appleDictation.requirement }}. VocaMac runs on any {{ $p.requirements.arch }} Mac with {{ $p.requirements.osShort }}, with your choice of model, a Dictionary, per-app styles and <a href="/features/command-mode/">Command Mode</a>.</p></details>
         <details><summary>Why three permissions?</summary><p>Microphone to hear you, Input Monitoring for the shortcut, Accessibility to type. Some secure fields block typing. IT can <a href="/enterprise/">pre-approve</a> the last two.</p></details>

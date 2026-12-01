@@ -167,6 +167,8 @@ pre {
   margin: 0;
   padding: 16px 18px;
   overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   color: var(--code-ink);
   background: var(--code-bg);
   border-radius: 16px;
@@ -1572,7 +1574,9 @@ mark {
 }
 
 .route-box-server {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
+  justify-content: center;
+  min-width: 124px;
   border-color: var(--line-strong);
 }
 
@@ -1845,6 +1849,9 @@ mark {
 
 .code-block pre {
   padding-right: 76px;
+  /* Long commands wrap instead of scrolling under the Copy button. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .prompt {
@@ -1908,7 +1915,7 @@ mark {
 
 .install-more {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 440px));
+  grid-template-columns: minmax(0, 540px) minmax(0, 340px);
   gap: 20px;
   justify-content: center;
   align-items: start;
@@ -1918,7 +1925,14 @@ mark {
 
 .source-install {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+  min-width: 0;
+}
+
+.source-install .text-link {
+  justify-self: start;
+  margin-top: 2px;
 }
 
 .source-install summary {
@@ -1949,6 +1963,9 @@ mark {
   width: 56px;
   height: 56px;
   flex: none;
+  padding: 6px;
+  background: #e3efe8;
+  border-radius: 14px;
 }
 
 .it-callout span {
@@ -2100,6 +2117,7 @@ mark {
 
 .footer-nav div {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   align-content: start;
 }
@@ -2116,6 +2134,7 @@ mark {
 .footer-nav a {
   width: max-content;
   max-width: 100%;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: 15px;
   text-decoration: none;
@@ -2151,7 +2170,7 @@ mark {
 .footer-wordmark .caret {
   width: 0.05em;
   height: 0.62em;
-  margin: 0 0 0.2em 0.04em;
+  margin: 0 0 0.2em 0.12em;
   vertical-align: baseline;
   border-radius: 0.02em;
 }
@@ -2376,10 +2395,12 @@ mark {
   margin: 0.6em 0;
 }
 
-.prose table {
-  display: block;
-  width: 100%;
+.prose .table-wrap {
   overflow-x: auto;
+}
+
+.prose table {
+  width: 100%;
   border-collapse: collapse;
   font-size: 15px;
   line-height: 1.45;
@@ -2452,6 +2473,7 @@ mark {
 
 .related-features li a {
   display: grid;
+  align-content: start;
   gap: 4px;
   height: 100%;
   padding: 16px 18px;
@@ -2620,6 +2642,7 @@ mark {
 
 .plain-shot .shot-surface {
   display: grid;
+  flex: 1;
   min-height: 220px;
   place-items: center;
   padding: 28px;
@@ -2633,8 +2656,18 @@ mark {
   width: min(100%, 380px);
 }
 
+.plain-shot {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The pill captures share a height, not a width: size them by height so
+   every pill renders at the same scale. */
 .plain-shot .shot-surface img.shot-pill {
-  width: 190px;
+  width: auto;
+  max-width: 100%;
+  height: 120px;
+  object-fit: contain;
 }
 
 .plain-shot .shot-surface img.shot-live {
@@ -2716,6 +2749,13 @@ mark {
 
 .js-reveal .reveal {
   transition: opacity 600ms var(--ease), transform 600ms var(--ease);
+}
+
+@media print {
+  .js-reveal .reveal:not(.is-visible) {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* Pause motion freezes every loop on the page; videos are paused by script. */
@@ -2896,6 +2936,99 @@ mark {
 @media (max-width: 720px) {
   body {
     font-size: 16px;
+  }
+
+  /* Prose tables: one labelled block per row instead of clipped columns. */
+  .prose table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .prose table tr {
+    display: block;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .prose table td {
+    display: block;
+    padding: 3px 0;
+    border: 0;
+  }
+
+  .prose table td::before {
+    display: block;
+    color: var(--muted);
+    content: attr(data-label);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .prose table td:first-child {
+    font-weight: 650;
+  }
+
+  .prose table td:first-child::before {
+    display: none;
+  }
+
+  /* Copy sits in its own strip above the commands, so they get the full width. */
+  .code-block pre {
+    padding: 48px 16px 14px;
+    font-size: 12.5px;
+  }
+
+  /* Model tables: one stacked row per model instead of a sideways scroll
+     whose last column wraps into a narrow strip. */
+  .table-scroll {
+    overflow-x: visible;
+  }
+
+  .model-table {
+    min-width: 0;
+  }
+
+  .model-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .model-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .model-table tbody th,
+  .model-table tbody td {
+    padding: 0;
+    border: 0;
+  }
+
+  .model-table tbody th {
+    flex: 1 1 auto;
+    white-space: normal;
+  }
+
+  .model-table tbody td {
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+
+  .model-table tbody td:last-child {
+    flex-basis: 100%;
+    color: var(--ink);
+    font-size: 14px;
   }
 
   .header-inner {

@@ -289,7 +289,7 @@
   var heroVideo = document.querySelector("[data-hero-video]");
   var sayWords = stage ? stage.querySelector("[data-words]") : null;
 
-  if (stage && heroVideo && sayWords && !reduceMotion.matches) {
+  if (stage && heroVideo && sayWords) {
     var cues = (heroVideo.getAttribute("data-cues") || "1,7,7.45").split(",").map(Number);
     var listenAt = cues[0];
     var thinkAt = cues[1];
@@ -407,7 +407,7 @@
     }
   }
 
-  var shotImages = document.querySelectorAll(".mac-glass img, .prose img[src*='/screenshots/']");
+  var shotImages = document.querySelectorAll(".mac-glass img, .shot-surface img, .prose img[src*='/screenshots/']");
 
   if (shotImages.length && typeof HTMLDialogElement === "function") {
     var lightbox = document.createElement("dialog");

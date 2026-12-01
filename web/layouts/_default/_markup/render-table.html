@@ -1,0 +1,13 @@
+{{- /* Tables scroll inside a wrapper on wide screens and stack into labelled
+       rows on phones; each cell carries its column name for that. */ -}}
+{{- $head := index .THead 0 -}}
+<div class="table-wrap">
+<table>
+<thead>
+{{- range .THead }}<tr>{{ range . }}<th scope="col">{{ .Text }}</th>{{ end }}</tr>{{ end -}}
+</thead>
+<tbody>
+{{- range .TBody }}<tr>{{ range $i, $c := . }}<td data-label="{{ (index $head $i).Text | plainify }}">{{ $c.Text }}</td>{{ end }}</tr>{{ end -}}
+</tbody>
+</table>
+</div>

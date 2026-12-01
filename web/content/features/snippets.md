@@ -17,7 +17,7 @@ Some text is tedious to say and easy to get wrong: email addresses, long links, 
 ## Add a Snippet
 
 1. Open **Settings → Snippets** (under **Writing**).
-2. Click **Add Snippet…**.
+2. Click **Add Snippet…**
 3. Enter a **Trigger Phrase**, such as "my mail", and the **Expansion Text**, such as your email address.
 4. Dictate as usual. "Send it to my mail" comes out with your address in place of "my mail".
 

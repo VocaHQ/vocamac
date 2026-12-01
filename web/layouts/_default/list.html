@@ -41,7 +41,7 @@
             <a class="feature-entry reveal" href="{{ .RelPermalink }}">
                 <span class="card-icon">{{ partial "icon.html" (default "shield" (index $icons .File.ContentBaseName)) }}</span>
                 <h2>{{ .Title }}</h2>
-                <p>{{ .Params.subtitle }}</p>
+                <p>{{ .Params.subtitle | markdownify }}</p>
                 <span class="feature-entry-more">Read the note <span class="btn-arrow" aria-hidden="true">→</span></span>
             </a>
             {{ end }}

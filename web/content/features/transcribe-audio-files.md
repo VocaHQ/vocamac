@@ -13,7 +13,7 @@ related: ["system-audio-transcription", "speech-engines", "languages"]
 Dictation isn't the only way speech reaches your Mac. Interviews, voice memos, lectures and screen recordings are already sitting in files. VocaMac transcribes them with the same speech model you dictate with.
 
 1. Click the VocaMac icon in the menu bar and choose **Transcribe File**.
-2. Drop an audio or video file onto the **Transcribe a File** window, or click **Choose File…**.
+2. Drop an audio or video file onto the **Transcribe a File** window, or click **Choose File…**
 3. Transcription starts right away. When it finishes, **Copy** the transcript or **Save…** it as a plain-text file.
 
 Any audio or movie format macOS can open is accepted, up to **500 MB and 30 minutes** per file. The window tells you where the work happens: "Processed on this Mac. Uses your selected speech model."

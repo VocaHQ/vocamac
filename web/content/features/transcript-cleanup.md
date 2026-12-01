@@ -14,7 +14,7 @@ Say a sentence out loud and read the transcript back. It is all there — the "u
 
 Transcript Cleanup runs a small language model over the finished transcript, on your Mac by default, before the text is typed. Filler words go, false starts go, and what you said gets punctuated.
 
-![VocaMac Settings showing the Cleanup page with its model list and Try It panel](/screenshots/settings-cleanup.png)
+![VocaMac Smart Cleanup settings: how much to change, a before-and-after example, and the cleanup model](/screenshots/settings-cleanup.webp)
 
 ## What It Actually Does
 

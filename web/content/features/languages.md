@@ -10,7 +10,7 @@ related: ["translation", "smart-model-selection", "custom-vocabulary"]
 
 ## Speak in your language
 
-![VocaMac Settings showing language configuration](/screenshots/settings-models.png)
+![VocaMac Languages settings: the language you speak, the model that understands it, and auto-detect](/screenshots/settings-languages.webp)
 
 VocaMac's stable Whisper path supports automatic detection plus 43 language hints in Settings: Arabic, Bengali, Bulgarian, Catalan, Chinese, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Latvian, Lithuanian, Macedonian, Malay, Maltese, Norwegian, Persian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish, Swedish, Tamil, Thai, Turkish, Ukrainian, and Vietnamese.
 

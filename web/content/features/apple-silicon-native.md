@@ -12,7 +12,7 @@ related: ["speech-engines", "smart-model-selection", "custom-endpoint"]
 
 VocaMac targets Apple Silicon Macs running macOS 14 Sonoma or later. The app is a native SwiftUI menu-bar client. Whisper (WhisperKit) and Parakeet (FluidAudio) run on CoreML and the Neural Engine; see [Speech Engines](/features/speech-engines/) for every engine.
 
-![VocaMac Settings showing the Speech Model page on Apple Silicon](/screenshots/settings-models.png)
+![VocaMac Models settings listing the speech models on this Mac](/screenshots/settings-models.webp)
 
 The exact speed and memory profile depends on the selected model, recording length, available memory, and what else your Mac is doing. VocaMac exposes model sizes and resource guidance in Settings so you can choose an appropriate trade-off.
 

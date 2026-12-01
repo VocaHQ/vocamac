@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { access, readFile, readdir } from "node:fs/promises";
+import { access, readFile, readdir, stat } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
@@ -81,7 +81,7 @@ test("keeps the PRODUCT.md product boundary explicit", () => {
 });
 
 test("uses local assets and accurate social metadata", async () => {
-  for (const asset of ["/style.css", "/script.js", "/brand/voca-logo.svg", "/brand/paper-dots.svg", "/og-image.png", "/CNAME"]) {
+  for (const asset of ["/style.css", "/script.js", "/brand/voca-logo.svg", "/brand/paper-dots.svg", "/brand/paper-dots-dark.svg", "/og-image.png", "/CNAME"]) {
     await access(join(outputRoot, asset));
   }
   assert.equal((await readFile(join(outputRoot, "CNAME"), "utf8")).trim(), "vocamac.com");
@@ -182,21 +182,11 @@ test("keeps Windows Chrome headlines on a real sans stack", () => {
   assert.doesNotMatch(index, /fonts\.google|fonts\.gstatic|typekit|use\.typekit/i);
 
   assert.match(css, /h1,\s*h2,\s*h3,\s*h4\s*\{[^}]*font-family:\s*var\(--display\)/);
-  assert.match(css, /h1,\s*h2,\s*h3,\s*h4\s*\{[^}]*font-weight:\s*760/);
-  assert.match(css, /h1,\s*h2,\s*h3,\s*h4\s*\{[^}]*letter-spacing:\s*-0?\.065em/);
   assert.match(css, /h1 em,\s*h2 em,\s*h3 em,\s*h4 em\s*\{[^}]*font-family:\s*var\(--display\)/);
-  assert.match(css, /\.hero h1 em\s*\{[^}]*color:\s*var\(--teal\)/);
-  assert.match(css, /\.hero h1 em\s*\{[^}]*font-family:\s*var\(--display\)/);
-  assert.match(css, /\.hero h1 em\s*\{[^}]*font-style:\s*normal/);
-  assert.match(css, /\.hero h1\s*\{[^}]*font-size:\s*clamp\(3\.7rem,\s*10vw,\s*7\.4rem\)/);
-  assert.match(css, /\.hero h1\s*\{[^}]*font-weight:\s*780/);
-  assert.match(css, /\.hero h1\s*\{[^}]*letter-spacing:\s*-0?\.075em/);
-  assert.match(css, /\.hero h1\s*\{[^}]*line-height:\s*0?\.92/);
-  assert.match(css, /\.section-title\s*\{[^}]*font-size:\s*clamp\(2\.2rem,\s*6vw,\s*4\.7rem\)/);
-  assert.match(css, /\.section-title\s*\{[^}]*font-weight:\s*760/);
-  assert.match(css, /\.section-title\s*\{[^}]*letter-spacing:\s*-0?\.065em/);
-  assert.match(css, /\.section-title\s*\{[^}]*line-height:\s*1\.06/);
-  assert.match(index, /<h1 id="hero-title">Say it once\.<br><em>Your Mac types\.<\/em><\/h1>/);
+  assert.match(css, /\.wordmark\s*\{[^}]*font-size:\s*clamp\(/);
+  // The hero is the Voca wordmark, as on the other Voca sites, with the one-line promise under it.
+  assert.match(index, /<h1 id="hero-title" class="wordmark"><svg class="voca-mark"[\s\S]*?<\/svg>vocamac<\/h1>/);
+  assert.match(index, /<p class="hero-line">hold <kbd class="keycap">[\s\S]*?<\/kbd> talk\. <em>it types\.<\/em><\/p>/);
 });
 
 test("keeps content available without javascript", () => {
@@ -211,17 +201,19 @@ test("keeps content available without javascript", () => {
   assert.match(script, /shot-lightbox/);
 });
 
+const tourIds = ["tour-home", "tour-insights", "tour-dictionary", "tour-snippets", "tour-styles", "tour-commands"];
+
 test("keeps the screenshot tour readable before its controls initialize", () => {
   const controls = [...index.matchAll(/data-tour-button[^>]+aria-controls="([^"]+)"/g)].map((match) => match[1]);
-  const panels = [...index.matchAll(/<figure class="tour-panel" id="([^"]+)" data-tour-panel>/g)].map((match) => match[1]);
-  assert.deepEqual(controls, ["tour-ready", "tour-models", "tour-feedback"]);
+  const panels = [...index.matchAll(/<figure class="mac-frame tour-panel" id="([^"]+)" data-tour-panel>/g)].map((match) => match[1]);
+  assert.deepEqual(controls, tourIds);
   assert.deepEqual(panels, controls);
-  assert.doesNotMatch(index, /<figure class="tour-panel"[^>]+hidden/);
+  assert.doesNotMatch(index, /<figure class="mac-frame tour-panel"[^>]+hidden/);
   assert.match(css, /\.tour-panel\[hidden\]\s*\{\s*display:\s*none/);
 });
 
 test("screenshot choices show only their matching panel", () => {
-  const ids = ["tour-ready", "tour-models", "tour-feedback"];
+  const ids = tourIds;
   const panels = ids.map((id) => ({ id, hidden: false }));
   const choices = ids.map((id) => {
     const attributes = { "aria-controls": id, "aria-pressed": "false" };
@@ -284,14 +276,6 @@ test("keeps the site-audit copy and a11y fixes", async () => {
     index,
     /<span class="route-name">WhisperKit \/ CoreML<\/span>/,
   );
-  assert.match(
-    index,
-    /<span class="status-badge"><i aria-hidden="true"><\/i> on-device<\/span>/,
-  );
-  assert.doesNotMatch(
-    index,
-    /<span class="status-badge"><i aria-hidden="true"><\/i> local<\/span>/,
-  );
 
   const clipboard = await readFile(
     join(outputRoot, "features/clipboard-preservation/index.html"),
@@ -343,7 +327,9 @@ test("all rendered local references resolve", async () => {
   const references = new Set();
   for (const page of pages) {
     const html = await readFile(page, "utf8");
-    for (const value of [...attrValues(html, "src"), ...attrValues(html, "href")]) {
+    const srcsets = [...attrValues(html, "srcset")].flatMap((set) => set.split(",").map((entry) => entry.trim().split(/\s+/)[0]));
+    const posters = [...html.matchAll(/\b(?:poster|data-poster(?:-[a-z-]+)?)="([^"]+)"/g)].map((match) => match[1]);
+    for (const value of [...attrValues(html, "src"), ...attrValues(html, "href"), ...srcsets, ...posters]) {
       if (!value.startsWith("/") || value.startsWith("/#") || value === "/") continue;
       references.add(value.split("#")[0].split("?")[0]);
     }
@@ -423,4 +409,127 @@ test("keeps site claims aligned with the v1.3.2 release", async () => {
   assert.doesNotMatch(await feature("clipboard-preservation"), /200 milliseconds|recording \*?<em>started/);
   assert.doesNotMatch(await feature("github-release-updates"), /Debug tab/);
   assert.match(await feature("translation"), /Translate what you say/);
+});
+
+// Visible words in <main>, counted the way the other Voca sites count them:
+// every text node, decorative or not, with inline SVG markup and the
+// collapsed model tables dropped. `demo: false` also drops the demo text
+// (the speech bubble, the heard-vs-typed cards, the hero's list of fixes),
+// leaving the prose.
+function mainWordCount(source, { demo = true } = {}) {
+  let body = source
+    .slice(source.indexOf("<main"), source.indexOf("</main>"))
+    .replace(/<svg[\s\S]*?<\/svg>/g, " ")
+    .replace(/<(span|p) class="sr-only">[\s\S]*?<\/\1>/g, " ")
+    .replace(/<details class="model-details">[\s\S]*?<\/details>/g, " ");
+  if (!demo) {
+    body = body
+      .replace(/<p class="bubble[\s\S]*?<\/p>/g, " ")
+      .replace(/<ul class="heard-grid">[\s\S]*?<\/ul>/g, " ")
+      .replace(/<ul class="stage-typed"[\s\S]*?<\/ul>/g, " ");
+  }
+  return body.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
+}
+
+function htmlBlock(source, pattern, label) {
+  const match = source.match(pattern);
+  assert.ok(match, `${label} missing`);
+  return match[0];
+}
+
+test("keeps the home page short: the visuals do the explaining", () => {
+  const prose = mainWordCount(index, { demo: false });
+  const words = mainWordCount(index);
+  assert.ok(prose < 800, `main prose has ${prose} words`);
+  assert.ok(words < 980, `main content has ${words} words, demo text included`);
+  const faq = htmlBlock(index, /<section class="faq-section[\s\S]*?<\/section>/, "FAQ");
+  assert.equal((faq.match(/<details\b/g) || []).length, 5, "expected five FAQs");
+});
+
+test("motion is labelled, pausable, and runs only on screen", () => {
+  const toggle = index.match(/<button class="motion-toggle"[^>]*>[\s\S]*?<\/button>/)?.[0];
+  assert.ok(toggle, "Pause motion button missing");
+  assert.match(toggle, /type="button"/);
+  assert.match(toggle, /aria-pressed="false"/);
+  // Hidden until script runs, so no-JS and reduced-motion visitors never see
+  // a button that does nothing.
+  assert.match(toggle, /\shidden>/);
+  assert.match(toggle, /Pause motion/);
+  assert.match(script, /"Play motion" : "Pause motion"/);
+  assert.match(script, /visibilitychange/);
+  assert.match(script, /if \(!reduceMotion\.matches\) \{ allowMotion\(\); \}/);
+  assert.match(css, /\.motion-paused \*,[\s\S]*?animation-play-state:\s*paused !important/);
+
+  // Every looping animation hangs off .is-playing, which script.js adds only
+  // while the block is on screen. Base styles are therefore the final frame.
+  for (const [, selector] of css.matchAll(/([^{}]+)\{[^{}]*animation:[^;{}]*infinite[^{}]*\}/g)) {
+    assert.match(selector, /is-playing/, `infinite animation outside .is-playing: ${selector.trim()}`);
+  }
+
+  // The hero's phases exist only while the clip plays; paused, the stage
+  // falls back to its final state (every word, every fix).
+  assert.match(script, /stage\.removeAttribute\("data-phase"\)/);
+  assert.match(css, /\.stage\[data-phase\] \.stage-typed li\s*\{[^}]*opacity:\s*0/);
+  assert.doesNotMatch(index, /data-phase=/, "the stage starts in its final state");
+});
+
+test("ships clips that cost nothing until they play", async () => {
+  const videos = [...index.matchAll(/<video\b[^>]*>[\s\S]*?<\/video>/g)].map((match) => match[0]);
+  assert.equal(videos.length, 1, "one clip on the home page: the hero");
+  for (const page of pages) {
+    const html = await readFile(page, "utf8");
+    for (const [video] of html.matchAll(/<video\b[^>]*>[\s\S]*?<\/video>/g)) {
+      const open = video.match(/<video\b[^>]*>/)[0];
+      for (const attr of [/\bmuted\b/, /\bplaysinline\b/, /preload="none"/, /\bposter="\/media\/[^"]+\.webp"/, /\bwidth="\d+"/, /\bheight="\d+"/]) {
+        assert.match(open, attr, `${relative(outputRoot, page)}: ${open}`);
+      }
+      assert.doesNotMatch(open, /\bautoplay\b/, "clips start from script, on screen, never on load");
+      for (const [, src] of video.matchAll(/<source src="([^"]+)"/g)) {
+        assert.match(src, /^\/media\/[a-z-]+\.mp4$/);
+        const { size } = await stat(join(outputRoot, src));
+        assert.ok(size < 400_000, `${src} is ${size} bytes`);
+      }
+    }
+  }
+  // The hero picks a clip per appearance and width, and a poster to match.
+  const hero = videos[0];
+  assert.match(hero, /media="\(max-width: 720px\) and \(prefers-color-scheme: dark\)"/);
+  assert.match(hero, /media="\(prefers-color-scheme: dark\)"/);
+  assert.match(hero, /data-poster-dark=/);
+  assert.match(hero, /data-poster-narrow=/);
+  assert.match(hero, /aria-describedby="hero-demo-text"/);
+  assert.match(index, /<details class="media-text" id="hero-demo-text">/);
+});
+
+test("uses real renders, light and dark, and keeps them light", async () => {
+  const shots = (await readdir(join(outputRoot, "screenshots"))).filter((name) => name.endsWith(".webp"));
+  for (const name of shots) {
+    const { size } = await stat(join(outputRoot, "screenshots", name));
+    assert.ok(size < 150_000, `${name} is ${size} bytes`);
+  }
+  // Every app render on the home page answers prefers-color-scheme.
+  for (const [picture] of index.matchAll(/<picture>[\s\S]*?<\/picture>/g)) {
+    assert.match(picture, /<source media="\(prefers-color-scheme: dark\)"/);
+  }
+  // The About page shows the capture Mac's own hardware, so it is never published.
+  assert.ok(!shots.some((name) => name.includes("about")), "no About render");
+  for (const page of pages) {
+    const html = await readFile(page, "utf8");
+    assert.doesNotMatch(html, /\/screenshots\/(?:settings-about|popover-panel|cursor-indicator|menu-bar-idle|menu-bar-recording)\b/, relative(outputRoot, page));
+  }
+  // Real output only: spoken punctuation failed in capture, so it is not a demo.
+  const demo = htmlBlock(index, /<ul class="heard-grid">[\s\S]*?<\/ul>/, "heard vs typed");
+  assert.doesNotMatch(demo, /question mark|\bcomma\b|\bperiod\b/i);
+  assert.equal((demo.match(/class="heard-card/g) || []).length, 6);
+  assert.match(demo, /Let’s meet on <mark>Wednesday<\/mark> at noon\./);
+  assert.match(demo, /<code>handleUserInput<\/code>/);
+});
+
+test("keeps the Voca family strip and the big wordmark footer", () => {
+  const family = htmlBlock(index, /<section class="family-section[\s\S]*?<\/section>/, "family strip");
+  for (const site of ["https://vocalinux.com/", "https://vocawin.com/", "https://vocaphone.vocahq.com/", "https://vocagateway.vocahq.com/"]) {
+    assert.ok(family.includes(`href="${site}"`), site);
+  }
+  assert.match(family, /<span aria-current="page">VocaMac/);
+  assert.match(index, /<p class="footer-wordmark" aria-hidden="true">vocamac<i class="caret" data-animate><\/i><\/p>/);
 });

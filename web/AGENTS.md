@@ -35,3 +35,5 @@ Deploy: push to `main` under `web/**`, publish a GitHub Release, or `workflow_di
 - Do not remove `static/CNAME`.
 - After HTML/CSS/image edits, hard-refresh (`Cmd+Shift+R`); browsers cache SVG/PNG aggressively.
 - Feature pages live in `content/features/`. New marketing claims need a matching feature page or an explicit decision not to.
+- App renders live in `static/screenshots/` as WebP: `<name>.webp` (2x), `<name>-sm.webp` (1x) and `-dark` twins. Use `partial "shot.html"` (or a Markdown image of `/screenshots/<name>.webp`) so the dark render and sizes come along; Markdown renders narrower than 400 px or 1000 px show near their real size. Settings renders are cropped to the sheet. Never publish the About page render (it shows the capture Mac's hardware).
+- Clips live in `static/media/`: H.264 MP4 with `+faststart`, no audio, a WebP poster of the final frame, `preload="none"`, and no `autoplay` (script plays them only on screen, never with reduced motion). The tests cap each clip at 400 KB and each render at 150 KB, and keep the home page under its word budget.

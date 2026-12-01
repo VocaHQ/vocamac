@@ -14,7 +14,7 @@ Speech models handle everyday language well but stumble on the words that matter
 
 Custom Vocabulary targets exactly the words you use. Give VocaMac a short list of the terms it keeps getting wrong, and it hints them to the model so they come out spelled correctly from the start.
 
-![VocaMac Settings showing the Dictionary page with Vocabulary, Replacements and Learning](/screenshots/settings-dictionary.png)
+![VocaMac Dictionary with custom words such as VocaMac, Parakeet, Ines and SwiftUI](/screenshots/window-dictionary.webp)
 
 ## How It Works
 

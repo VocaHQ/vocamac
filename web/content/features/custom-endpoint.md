@@ -14,7 +14,7 @@ Most VocaMac speech engines stay on this Mac. Custom Endpoint is the opt-in exce
 
 Use it when you already run whisper.cpp, an OpenAI-compatible audio API, or another self-hosted speech stack and want VocaMac's hotkeys and paste flow without downloading another local model.
 
-![VocaMac Settings showing the Speech Model page, where Custom Endpoint lives](/screenshots/settings-models.png)
+![VocaMac Models settings, where a speech model or Custom Endpoint is chosen](/screenshots/settings-models.webp)
 
 ## What It Speaks
 

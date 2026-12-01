@@ -12,7 +12,7 @@ related: ["custom-vocabulary", "writing-styles", "command-mode"]
 
 Some text is tedious to say and easy to get wrong: email addresses, long links, your address, a standard reply. Snippets let you save it once and type it by voice. While dictating, say the snippet's trigger phrase and VocaMac types the saved text in its place.
 
-![VocaMac Settings showing the Snippets page with trigger phrases and expansion text](/screenshots/settings-snippets.png)
+![VocaMac Snippets: spoken triggers such as my signature, standup template and meeting link, with the text each one types](/screenshots/window-snippets.webp)
 
 ## Add a Snippet
 

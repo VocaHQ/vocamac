@@ -32,7 +32,7 @@ Push-to-Talk eliminates that entirely:
 
 ## Choosing Your Hotkey
 
-![VocaMac Settings showing activation mode and hotkey configuration on the Dictation page](/screenshots/settings-general.png)
+![VocaMac General settings with the dictation key set to Hold Right Option](/screenshots/settings-general.webp)
 
 VocaMac supports a wide range of hotkeys for Push-to-Talk activation:
 

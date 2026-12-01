@@ -12,7 +12,7 @@ related: ["dictation-history", "visual-feedback", "fully-configurable"]
 
 Every transcription adds up. The **Stats** tab in Settings turns that into a picture of how you actually use your voice: total words transcribed, number of transcriptions, and total time spoken across the lifetime of the app.
 
-![VocaMac Settings showing the Stats page](/screenshots/settings-stats.png)
+![VocaMac Insights: words a minute, words this year, time saved, an activity heatmap and where you dictate](/screenshots/window-insights.webp)
 
 ## Speed, Streaks, and Recent Activity
 

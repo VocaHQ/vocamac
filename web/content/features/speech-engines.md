@@ -12,7 +12,7 @@ related: ["smart-model-selection", "languages", "apple-silicon-native"]
 
 No single speech model is best at everything. Whisper knows many languages, Parakeet is very fast, Apple's own engine needs no download, and some small models specialise in one family of languages. VocaMac includes all four kinds and runs every one of them on your Mac. You choose in **Settings → Speech Model**, and you can switch at any time.
 
-![VocaMac Speech Model settings listing Whisper, Parakeet and Apple Speech models](/screenshots/settings-models.png)
+![VocaMac Models settings: recommended, lightest and most accurate picks, and the models on this Mac](/screenshots/settings-models.webp)
 
 ## The Engines
 

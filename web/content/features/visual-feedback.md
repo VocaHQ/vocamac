@@ -14,8 +14,7 @@ Voice dictation works best when you have complete clarity about your recording s
 
 ## Menu Bar Icon
 
-![VocaMac menu bar in idle state](/screenshots/menu-bar-idle.png)
-![VocaMac menu bar while recording](/screenshots/menu-bar-recording.png)
+![The VocaMac menu-bar icon idle, recording in green, and processing, on a light and a dark menu bar](/screenshots/menubar-states.webp)
 
 The VocaMac menu-bar icon is one indicator of recording status. Its treatment changes instantly, while the popover and status text provide the words that color alone cannot:
 
@@ -27,7 +26,7 @@ The icon treatment is a quick glanceable cue, while the popover and status text 
 
 ## Real-Time Audio Level Indicator
 
-![VocaMac popover panel showing status and audio level](/screenshots/popover-panel.png)
+![VocaMac menu panel while recording, with its level bar and Stop Recording](/screenshots/menu-panel-recording.webp)
 
 The popover panel displays a live audio level meter while you're recording. This horizontal bar shows your microphone's input volume in real time, helping you understand whether you're speaking loudly enough, too softly, or at an ideal level.
 
@@ -42,9 +41,9 @@ The meter updates continuously while recording and disappears when you finish. N
 
 ## Floating Cursor Indicator
 
-![Floating mic indicator during recording](/screenshots/cursor-indicator.png)
+![The recording pill VocaMac shows at the cursor: a live waveform and a timer](/screenshots/overlay-recording.webp)
 
-VocaMac can optionally display a small floating microphone icon that appears near your text cursor while you're recording. This is especially useful when working across multiple windows, fullscreen apps, or when your menu bar is hidden.
+VocaMac can show a small recording pill near your text cursor while you're recording, with a live waveform and a timer. This is especially useful when working across multiple windows, fullscreen apps, or when your menu bar is hidden.
 
 The cursor indicator provides:
 

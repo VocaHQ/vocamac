@@ -12,7 +12,7 @@ related: ["usage-stats", "transcript-cleanup", "clipboard-preservation"]
 
 Every dictation is saved to **History** in Settings. The audio is written to disk before transcription starts, so a crash or a failed decode doesn't cost you the recording.
 
-![VocaMac Settings showing the History page with recent dictations](/screenshots/settings-history.png)
+![VocaMac Home window listing today's dictations with their time and app](/screenshots/window-home.webp)
 
 ## Find It, Copy It, Retry It
 

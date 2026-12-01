@@ -70,6 +70,7 @@ enum PauseParagraphs {
         }
         let breakAfter = Set(pauses.compactMap { textWordAfter[$0] })
             .filter { endsSentence(String(text[textWords[$0].range])) }
+            .filter { !mayBePauseStop(after: $0, in: text, words: textWords) }
             .sorted()
 
         // Left to right, keeping each paragraph long enough on both sides.
@@ -217,6 +218,24 @@ enum PauseParagraphs {
         ))
     }
 
+    /// Whether the stop after word `index` may be a thinking pause the
+    /// engine wrote as a full stop: the word is one no sentence ends on
+    /// ("the.", "and."), or the next sentence opens with a joining word
+    /// ("But…", "Because…"). A paragraph break there would put the repair
+    /// (`FalseStopRepair`) and the model out of reach.
+    static func mayBePauseStop(after index: Int, in text: String, words: [TextWord]) -> Bool {
+        // A full stop only: a "?" or "!" is the speaker's own sentence end,
+        // and the repair never joins one.
+        let written = String(text[words[index].range])
+        guard written.last == ".", !written.hasSuffix("..") else { return false }
+        let word = written.dropLast()
+        if word == word.lowercased(), FalseStopRepair.unendingWords.contains(String(word)) { return true }
+        guard index + 1 < words.count else { return false }
+        let next = words[index + 1].key
+        return FalseStopRepair.coordinators.contains(next) || FalseStopRepair.subordinators[next] != nil
+            || FalseStopRepair.modelOnlyOpeners.contains(next)
+    }
+
     /// Whether a word closes its sentence: a final `.` `!` `?` or `…`,
     /// possibly inside a closing quote or bracket. Not an abbreviation that
     /// usually leads into a name ("Dr.", "Mr.").
@@ -225,8 +244,7 @@ enum PauseParagraphs {
         var trimmed = Substring(word)
         while let last = trimmed.last, closers.contains(last) { trimmed = trimmed.dropLast() }
         guard let last = trimmed.last, [".", "!", "?", "…"].contains(last) else { return false }
-        let titles: Set<String> = ["mr", "mrs", "ms", "dr", "st", "vs", "prof", "sr", "jr"]
-        return !titles.contains(key(String(trimmed)))
+        return !SentenceAbbreviations.titles.contains(key(String(trimmed)))
     }
 
     /// The places where a timed word and the next one meet at a text word

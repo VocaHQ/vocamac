@@ -29,6 +29,46 @@ final class CleanupNeedTests: XCTestCase {
         XCTAssertNotNil(reason("Show it on my web website.", technical: true))
     }
 
+    /// A stop the rules couldn't settle goes to the model; an abbreviation
+    /// is not a lowercase sentence start; a lowercase "i" is a rule's job.
+    func testPossiblePauseStopsGoToTheModel() {
+        XCTAssertEqual(reason("I was going to call her. But the line was busy."), "possible pause stop")
+        XCTAssertEqual(reason("I stayed home. Because I was tired, I slept."), "possible pause stop")
+        XCTAssertNil(reason("We meet at 5 p.m. and then we leave."))
+        XCTAssertNil(reason("Use a linter, e.g. the one we picked."))
+        XCTAssertEqual(reason("It works. then we ship."), "sentence starts in lower case")
+        XCTAssertNil(reason("Call her. Then send the plan."))
+        XCTAssertNil(reason("Got it. But why is it slow?"))
+        // The switch that turns the repair off turns these model runs off too.
+        XCTAssertNil(CleanupNeed.reason(for: "I was going to call her. But the line was busy.", level: .medium,
+                                        technical: false, isEnglish: true, checksPauseStops: false))
+    }
+
+    /// With "Process while speaking", a stop between two pieces reaches the
+    /// model in one request, not as two clean halves.
+    func testPiecesMeetingAtAPossiblePauseStopGoTogether() {
+        typealias Slice = DictationOutputPipeline.TextSlice
+        let slices = [Slice(text: "I was going to call her.", separatorBefore: ""),
+                      Slice(text: "But the line was busy.", separatorBefore: " "),
+                      Slice(text: "Then I left.", separatorBefore: " ")]
+        XCTAssertEqual(DictationOutputPipeline.mergingUnsettledSeams(slices, enabled: true), [
+            Slice(text: "I was going to call her. But the line was busy.", separatorBefore: ""),
+            Slice(text: "Then I left.", separatorBefore: " "),
+        ])
+        XCTAssertEqual(DictationOutputPipeline.mergingUnsettledSeams(slices, enabled: false), slices)
+        // A later seam is judged on its own, after an earlier merge.
+        let three = [Slice(text: "I was going to call her.", separatorBefore: ""),
+                     Slice(text: "But the line was busy.", separatorBefore: " "),
+                     Slice(text: "And nobody answered the phone.", separatorBefore: " ")]
+        XCTAssertEqual(DictationOutputPipeline.mergingUnsettledSeams(three, enabled: true), [
+            Slice(text: "I was going to call her. But the line was busy. And nobody answered the phone.", separatorBefore: ""),
+        ])
+        // Another possible stop inside a slice doesn't hide the seam.
+        let inner = [Slice(text: "It works. But slowly. I tried it.", separatorBefore: ""),
+                     Slice(text: "And it crashed once.", separatorBefore: " ")]
+        XCTAssertEqual(DictationOutputPipeline.mergingUnsettledSeams(inner, enabled: true).count, 1)
+    }
+
     func testOrdinaryShortWordsAreNotStutters() {
         XCTAssertNil(reason("We go to today's meeting in an hour."))
         XCTAssertNil(reason("It is in inside the box."))
@@ -47,7 +87,9 @@ final class CleanupNeedTests: XCTestCase {
         XCTAssertNotNil(reason("Send it to the team comma then archive it."))
         XCTAssertNotNil(reason("It is four twenty five."))
         XCTAssertNotNil(reason("My name is spelled V O C A."))
-        XCTAssertNotNil(reason("Then i went home."))
+        // A lowercase "i" is capitalised by a rule before this check
+        // (`PronounCasing`), so it no longer costs a model pass.
+        XCTAssertNil(reason("Then i went home."))
         // "one" is a pronoun far more often than a number.
         XCTAssertNil(reason("I will take that one."))
     }

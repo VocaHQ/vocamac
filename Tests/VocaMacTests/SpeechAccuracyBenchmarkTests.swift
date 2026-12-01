@@ -74,6 +74,9 @@ final class SpeechAccuracyBenchmarkTests: XCTestCase {
         var finalText: String?
         var intended: String?
         var finalWER: WordErrorRate?
+        /// The engine's own text, scored the same way, so an engine's false
+        /// stop is told apart from one the output rules made or kept.
+        var rawFormatting: TranscriptScoring.Formatting?
         var finalFormatting: TranscriptScoring.Formatting?
         var finalTerms: TranscriptScoring.TermRecall?
     }
@@ -112,6 +115,7 @@ final class SpeechAccuracyBenchmarkTests: XCTestCase {
         var unhintedTerms: TranscriptScoring.TermRecall?
         var finalCorpus: WordErrorRate?
         var finalCorpusWER: Double?
+        var rawFormatting: TranscriptScoring.Formatting?
         var finalFormatting: TranscriptScoring.Formatting?
         var finalTerms: TranscriptScoring.TermRecall?
         /// Why the hints could not take effect on this model, when they could not.
@@ -457,6 +461,7 @@ final class SpeechAccuracyBenchmarkTests: XCTestCase {
             updated.finalWER = WordErrorRate.measure(
                 reference: intended, hypothesis: output.text, unit: WordErrorRate.unit(for: intended)
             )
+            updated.rawFormatting = TranscriptScoring.formatting(reference: intended, hypothesis: file.hypothesis)
             updated.finalFormatting = TranscriptScoring.formatting(reference: intended, hypothesis: output.text)
             updated.finalTerms = terms.isEmpty ? nil : TranscriptScoring.termRecall(
                 terms: terms, reference: intended, hypothesis: output.text
@@ -469,6 +474,7 @@ final class SpeechAccuracyBenchmarkTests: XCTestCase {
         let corpus = wordFinal.reduce(.zero, +)
         updated.finalCorpus = corpus
         updated.finalCorpusWER = wordFinal.isEmpty ? nil : corpus.rate
+        updated.rawFormatting = files.compactMap(\.rawFormatting).reduce(TranscriptScoring.Formatting(), +)
         updated.finalFormatting = files.compactMap(\.finalFormatting).reduce(TranscriptScoring.Formatting(), +)
         let finalTerms = files.compactMap(\.finalTerms)
         updated.finalTerms = finalTerms.isEmpty ? nil : finalTerms.reduce(TranscriptScoring.TermRecall(), +)
@@ -608,9 +614,12 @@ final class SpeechAccuracyBenchmarkTests: XCTestCase {
                     format: "%6.2f%%  %5d/%-6d", finalCorpus.rate * 100, finalCorpus.errors, finalCorpus.referenceWords
                 ))
             }
-            if let formatting = model.finalFormatting {
-                lines.append("  final punctuation F1 \(percent(formatting.punctuation.f1)), "
-                    + "capitalization F1 \(percent(formatting.capitalization.f1))")
+            for (label, formatting) in [("raw", model.rawFormatting), ("final", model.finalFormatting)] {
+                guard let formatting else { continue }
+                lines.append("  \(label) punctuation F1 \(percent(formatting.punctuation.f1)), "
+                    + "capitalization F1 \(percent(formatting.capitalization.f1)); "
+                    + "false stops \(formatting.falseStops), missed stops \(formatting.missedStops), "
+                    + "wrong capitals \(formatting.wrongCapitals), missed capitals \(formatting.missedCapitals)")
             }
             if let terms = model.finalTerms {
                 lines.append("  final terms: \(terms.recalled)/\(terms.expected) (\(percent(terms.recall))), "

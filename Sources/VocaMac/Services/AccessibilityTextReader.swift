@@ -204,9 +204,19 @@ enum AccessibilityTextReader {
     static func insertionContext(processID: pid_t) -> InsertionContext? {
         guard let element = focusedTextElement(processID: processID) else { return nil }
         let field = InsertionContext.field(forRole: copyString(element, kAXRoleAttribute) ?? "")
+        let fieldValue = value(of: element)
+        // Some apps report their grey placeholder ("Message #general") as the
+        // value of an empty field. Read as text, it made the dictation look
+        // like the continuation of a sentence.
         let range = selectedTextRange(of: element)
+        if InsertionContext.isShowingPlaceholder(
+            value: fieldValue, placeholder: copyString(element, kAXPlaceholderValueAttribute),
+            location: range?.location, length: range?.length
+        ) {
+            return InsertionContext(field: field, value: "", location: 0, frame: frame(of: element))
+        }
         return InsertionContext(
-            field: field, value: value(of: element), location: range?.location, length: range?.length ?? 0,
+            field: field, value: fieldValue, location: range?.location, length: range?.length ?? 0,
             frame: frame(of: element)
         )
     }

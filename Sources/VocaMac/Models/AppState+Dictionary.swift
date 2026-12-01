@@ -246,7 +246,8 @@ extension AppState {
             contextTerms: contextTerms,
             isKnownWord: { isKnownWord($0, language) },
             removedWords: personalFillers,
-            lowConfidenceWords: RecognitionConfidence.lowConfidenceWords(in: segments)
+            lowConfidenceWords: RecognitionConfidence.lowConfidenceWords(in: segments),
+            pauses: PauseEvidence(segments: segments)
         )
     }
 

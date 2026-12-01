@@ -114,6 +114,9 @@ struct DictionaryContext {
     /// Only real words that may have been misheard need it; see
     /// `RecognitionConfidence`.
     var lowConfidenceWords: Set<String>?
+    /// The engine's word timings, when it gave them: where the speaker
+    /// paused (`PauseEvidence`, `FalseStopRepair`).
+    var pauses: PauseEvidence?
 
     var isEmpty: Bool {
         vocabulary.isEmpty && replacements.isEmpty && contextTerms.isEmpty

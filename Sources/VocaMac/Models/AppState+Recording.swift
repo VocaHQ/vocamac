@@ -1011,7 +1011,7 @@ extension AppState {
                     ),
                     numbers: numberWriting, numberSymbols: numberSymbols, spokenEmoji: spokenEmoji,
                     skipWhenClean: skipCleanDictations, laysOutParagraphs: laysOutParagraphs,
-                    spokenLanguages: spokenLanguages,
+                    repairsPauseStops: repairsPauseStops, spokenLanguages: spokenLanguages,
                     // Cleaning piece by piece only pays off with answers from
                     // while recording; an endpoint would get one call per piece.
                     pieces: speculator == nil ? [] : result.pieces, speculator: speculator
@@ -1036,8 +1036,8 @@ extension AppState {
                         output.text, into: context,
                         capitalizes: Self.capitalizes(profile.rules, autoCapitalize: autoCapitalize),
                         mirrorsRegister: profile.format == .chat || profile.format == .slack,
-                        protecting: snippets.map(\.expansion) + vocabularyTerms
-                            + wordReplacements.map(\.replacement) + contextTerms
+                        protecting: snippets.map(\.expansion) + vocabularyTerms + wordReplacements.map(\.replacement) + contextTerms,
+                        isKnownWord: InsertionFit.englishWords(output.text, language: result.detectedLanguage, spoken: spokenLanguages)
                     )
                     if fit.text != output.text {
                         output = DictationOutputResult(original: output.original, text: fit.text, summary: output.summary)

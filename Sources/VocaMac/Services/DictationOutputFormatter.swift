@@ -91,7 +91,9 @@ enum DictationOutputFormatter {
                 awaitingCapital = false
                 afterTerminator = false
             } else if character == "." || character == "!" || character == "?" {
-                afterTerminator = true
+                // "5 p.m. and", "e.g. the", "wait... maybe": the dot is the
+                // word's, so no capital is added after it.
+                afterTerminator = character != "." || !SentenceAbbreviations.isNonTerminal(characters, endingAt: index)
             } else if character.isNewline {
                 // A line break starts a new sentence even without punctuation.
                 awaitingCapital = true
@@ -112,7 +114,9 @@ enum DictationOutputFormatter {
     /// The capitalization pass exactly as it stood before writing styles.
     ///
     /// Mirrors VocaLinux: `([.!?])(\s+)([a-z])`, ASCII lowercase only, so URLs
-    /// and decimals without a space stay untouched.
+    /// and decimals without a space stay untouched. The one change since: no
+    /// capital after an abbreviation or an ellipsis ("5 p.m. and then"). That
+    /// was a bug, not a behavior anyone relied on, so Plain gets the fix too.
     private static func capitalizeSentencesLegacy(_ text: String) -> String {
         // Capitalize the first character without assuming a single Unicode scalar.
         var result = String(text.prefix(1)).uppercased() + text.dropFirst()
@@ -126,7 +130,13 @@ enum DictationOutputFormatter {
         let matches = regex.matches(in: result, range: nsRange)
         // Apply from the end so earlier ranges stay valid.
         for match in matches.reversed() {
-            guard let letterRange = Range(match.range(at: 3), in: result) else { continue }
+            guard let letterRange = Range(match.range(at: 3), in: result),
+                  let markRange = Range(match.range(at: 1), in: result) else { continue }
+            let wordStart = result[..<markRange.lowerBound].lastIndex(where: \.isWhitespace)
+                .map { result.index(after: $0) } ?? result.startIndex
+            if result[markRange] == ".", SentenceAbbreviations.isNonTerminal(result[wordStart..<markRange.upperBound]) {
+                continue
+            }
             result.replaceSubrange(letterRange, with: result[letterRange].uppercased())
         }
 

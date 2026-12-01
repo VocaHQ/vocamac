@@ -211,7 +211,7 @@ id = "sense-voice-neural-engine"
 name = "SenseVoice Neural Engine"
 engine = "FluidAudio"
 size = "240 MB"
-note = "SenseVoice on the Neural Engine: faster, and up to 100 s in one pass."
+note = "SenseVoice on the Neural Engine: faster, and up to 30 s in one pass."
 
 [[releaseModels]]
 id = "gigaam-v3"

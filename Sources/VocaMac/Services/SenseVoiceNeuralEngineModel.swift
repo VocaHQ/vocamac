@@ -4,7 +4,7 @@
 // SenseVoiceSmall as CoreML on the Neural Engine, through FluidAudio
 // (FluidInference/sensevoice-small-coreml). The same model as the
 // sherpa-onnx SenseVoice entry, which runs on the CPU and decodes at most
-// 8 s at a time; this build takes up to about 108 s in one pass, so most
+// 8 s at a time; this build takes up to 30 s in one pass, so most
 // dictations decode without a seam.
 
 import Foundation
@@ -55,9 +55,15 @@ enum SenseVoiceNeuralEngineModel {
 
     // MARK: - Long recordings
 
-    /// The most audio one pass takes: the encoder's largest bucket is 1,800
-    /// feature frames (60 ms each, about 108 s). Windows stay under it.
-    static let maxWindowSamples = 100 * 16_000
+    /// The most audio one pass takes. The encoder's largest bucket is 1,800
+    /// feature frames (about 108 s), but the preprocessor in front of it
+    /// accepts a waveform of 3,200 to 480,000 samples only (0.2 to 30 s), and
+    /// rejects anything longer ("Size (511826) of dimension (1) is not in
+    /// allowed range (3200..480000)", VocaHQ/vocamac#452).
+    static let maxWindowSamples = 30 * 16_000
+
+    /// The least audio the preprocessor accepts: 0.2 s.
+    static let minWindowSamples = 3_200
 
     /// How far back from a window's limit to look for a quiet place to cut.
     static let cutSearchSamples = 10 * 16_000
@@ -96,5 +102,16 @@ enum SenseVoiceNeuralEngineModel {
         }
         ranges.append(start..<samples.count)
         return ranges
+    }
+
+    /// One window's samples as the preprocessor takes them: a window shorter
+    /// than `minWindowSamples` (a short tail after a cut, or a very short
+    /// recording) is padded with silence.
+    static func passInput(_ window: ArraySlice<Float>) -> [Float] {
+        var samples = Array(window)
+        if samples.count < minWindowSamples {
+            samples.append(contentsOf: repeatElement(0, count: minWindowSamples - samples.count))
+        }
+        return samples
     }
 }

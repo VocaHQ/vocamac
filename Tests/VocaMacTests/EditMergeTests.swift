@@ -9,6 +9,32 @@ final class EditMergeTests: XCTestCase {
         EditMerge.merge(original: original, candidate: candidate, level: level) { self.known.contains($0) }
     }
 
+    /// The model joined a sentence the engine split at a pause. Its comma
+    /// was taken but its lowercase was not, leaving "her, But".
+    func testAJoinedSentenceTakesTheModelsLowercase() {
+        func merge(_ original: String, _ candidate: String, names: Set<String> = []) -> String {
+            EditMerge.merge(original: original, candidate: candidate, level: .medium, names: names) {
+                ["but", "the", "meeting", "will", "because", "may"].contains($0)
+            }.text
+        }
+        XCTAssertEqual(merge("I was going to call her. But the line was busy.", "I was going to call her, but the line was busy."),
+                       "I was going to call her, but the line was busy.")
+        XCTAssertEqual(merge("Let's review the. Meeting notes.", "Let's review the meeting notes."),
+                       "Let's review the meeting notes.")
+        // Names, "I", words that are often names, and a word the model didn't join stay.
+        XCTAssertEqual(merge("I asked her. Will said yes.", "I asked her, will said yes."), "I asked her, Will said yes.")
+        XCTAssertEqual(merge("I asked her. Priya said yes.", "I asked her, priya said yes.", names: ["priya"]),
+                       "I asked her, Priya said yes.")
+        XCTAssertEqual(merge("I tried. I failed.", "I tried, i failed."), "I tried, I failed.")
+        XCTAssertEqual(merge("It is done. But wait.", "It is done. but wait."), "It is done. But wait.")
+        XCTAssertEqual(merge("Call me. Maybe later.", "Call me, maybe later."), "Call me, Maybe later.")
+        // A listed term keeps the speaker's spelling.
+        let listed = EditMerge.merge(original: "I updated the page. Notion is slow today.",
+                                     candidate: "I updated the page, notion is slow today.", level: .medium,
+                                     glossary: ["Notion"]) { _ in true }.text
+        XCTAssertEqual(listed, "I updated the page, Notion is slow today.")
+    }
+
     func testStuttersAndFragmentsGoWhileTheRestStays() {
         XCTAssertEqual(merge("So tell me if if it is all good", "So tell me if it is all good").text,
                        "So tell me if it is all good")

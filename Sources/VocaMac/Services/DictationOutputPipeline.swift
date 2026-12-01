@@ -62,6 +62,10 @@ struct DictationOutputOptions {
     /// turned into paragraph breaks before the pipeline (they need the
     /// recording); here it puts an email's greeting on a line of its own.
     var laysOutParagraphs: Bool = false
+    /// Join sentences the engine split at a thinking pause
+    /// (`FalseStopRepair`). On unless the hidden default
+    /// `vocamac.formatting.pauseStopRepair` turns it off.
+    var repairsPauseStops: Bool = true
 }
 
 /// What the cleanup model is asked, exactly. Two requests with the same key
@@ -113,6 +117,7 @@ struct DictationOutputPipeline {
         spokenEmoji: Bool = false,
         skipWhenClean: Bool = false,
         laysOutParagraphs: Bool = false,
+        repairsPauseStops: Bool = true,
         spokenLanguages: [String] = [],
         pieces: [TranscribedPiece] = [],
         speculator: CleanupSpeculator? = nil
@@ -126,7 +131,8 @@ struct DictationOutputPipeline {
                 autoCapitalize: autoCapitalize,
                 trailingSpace: trailingSpace, preview: preview, dictionary: dictionary,
                 numbersAsDigits: numbersAsDigits, numbers: numbers, numberSymbols: numberSymbols,
-                spokenEmoji: spokenEmoji, skipWhenClean: skipWhenClean, laysOutParagraphs: laysOutParagraphs
+                spokenEmoji: spokenEmoji, skipWhenClean: skipWhenClean, laysOutParagraphs: laysOutParagraphs,
+                repairsPauseStops: repairsPauseStops
             ),
             pieces: pieces, speculator: speculator
         )
@@ -178,7 +184,8 @@ struct DictationOutputPipeline {
         let need = plan.intent != .preserve ? "\(plan.intent.displayName) rewrite"
             : CleanupNeed.reason(
                 for: prepared.masked.text, level: prepared.effectiveLevel,
-                technical: plan.technical, isEnglish: prepared.isEnglishText
+                technical: plan.technical, isEnglish: prepared.isEnglishText,
+                checksPauseStops: options.repairsPauseStops, pauses: options.dictionary?.pauses
             ) ?? (Self.usesBuiltInCleanupPrompt(options) ? "possible respelling or skip off" : "custom prompt")
         VocaLogger.info(.transcriptCleanup, "Cleanup model asked — \(need)")
 
@@ -186,16 +193,17 @@ struct DictationOutputPipeline {
         /// Whether one clean part of the text still needs the model.
         func needsModel(_ text: String) -> Bool {
             CleanupNeed.reason(
-                for: text, level: prepared.effectiveLevel, technical: plan.technical, isEnglish: prepared.isEnglishText
+                for: text, level: prepared.effectiveLevel, technical: plan.technical, isEnglish: prepared.isEnglishText,
+                checksPauseStops: options.repairsPauseStops, pauses: options.dictionary?.pauses
             ) != nil || (!plan.glossary.isEmpty && Self.mayRespell(text, dictionary: options.dictionary))
         }
         let slices = Self.splittingParagraphs(pieces.count >= 2
-            ? Self.slices(of: masked.text, pieces: pieces) { text in
+            ? Self.mergingUnsettledSeams(Self.slices(of: masked.text, pieces: pieces) { text in
                 guard case .prepared(let piece) = prepare(text, options: options, isEnglishText: prepared.isEnglishText) else {
                     return ""
                 }
                 return piece.masked.text
-            }
+            }, enabled: prepared.isEnglishText && options.repairsPauseStops)
             : [Self.wholeSlice(of: masked.text)])
         let sources = slices.map(\.text)
         let protectedSlices = await Task.detached(priority: .userInitiated) {
@@ -394,10 +402,14 @@ struct DictationOutputPipeline {
         let removedRepeats: Int
         let isEnglishText: Bool
         let effectiveLevel: CleanupLevel
+        var joinedPauseStops = 0
 
         /// Say what the rule stages did, after the model's summary.
         func noting(_ summary: String) -> String {
             var notes: [String] = []
+            if joinedPauseStops > 0 {
+                notes.append(joinedPauseStops == 1 ? "pause stop joined" : "\(joinedPauseStops) pause stops joined")
+            }
             if resolvedCorrections > 0 {
                 notes.append(resolvedCorrections == 1 ? "spoken correction applied" : "\(resolvedCorrections) spoken corrections applied")
             }
@@ -534,6 +546,24 @@ struct DictationOutputPipeline {
             let shaped = ChangeOfMindResolver.resolveCounting(typed.text, matchesWordClasses: isEnglishText)
             (input, resolvedCorrections) = (shaped.text, typed.count + shaped.count)
         }
+        // "call her. But not today." → "call her, but not today.", and "i" →
+        // "I". Punctuation and capitals only, so every level but None, with
+        // or without the model. After the correction resolvers, which read
+        // the stop before a cue ("Friday. No wait, …").
+        var joinedPauseStops = 0
+        if isEnglishText, effectiveLevel != .none, profile.format.supportsWording {
+            input = PronounCasing.capitalizingPronoun(input).text
+            if options.repairsPauseStops {
+                let isKnownWord = options.dictionary?.isKnownWord
+                    ?? { SpellingOracle.shared.isKnownWord($0, language: "en") }
+                let terms = (options.dictionary?.vocabulary ?? []) + (options.dictionary?.contextTerms ?? [])
+                    + (options.dictionary?.replacements ?? []).map(\.replacement)
+                let repair = FalseStopRepair.repair(
+                    input, terms: terms, pauses: options.dictionary?.pauses, isKnownWord: isKnownWord
+                )
+                (input, joinedPauseStops) = (repair.text, repair.joined)
+            }
+        }
         var protectedTerms: [Snippet] = []
         if let dictionary = options.dictionary, !dictionary.isEmpty {
             let correction = DictionaryCorrector.correct(
@@ -559,7 +589,8 @@ struct DictationOutputPipeline {
             masked: converted.masked, closingGlyph: converted.closingGlyph,
             removedHesitations: removedHesitations, resolvedCorrections: resolvedCorrections,
             collapsedStutters: collapsedStutters, removedCutOffWords: removedCutOffWords,
-            removedRepeats: removedRepeats, isEnglishText: isEnglishText, effectiveLevel: effectiveLevel
+            removedRepeats: removedRepeats, isEnglishText: isEnglishText, effectiveLevel: effectiveLevel,
+            joinedPauseStops: joinedPauseStops
         ))
     }
 
@@ -601,7 +632,7 @@ struct DictationOutputPipeline {
         // Say why the model didn't run, so "why is 'um' still here?" has an
         // answer in the menu and History.
         if profile.cleanup == .off {
-            return .finished(text: fallback, summary: "Formatting only")
+            return .finished(text: fallback, summary: noting("Formatting only"))
         }
         guard options.cleanupEnabled else {
             return .finished(text: fallback, summary: noting("Formatting only — Smart Cleanup is off"))
@@ -663,7 +694,8 @@ struct DictationOutputPipeline {
         if options.skipWhenClean, intent == .preserve,
            technical || Self.usesBuiltInCleanupPrompt(options),
            CleanupNeed.reason(
-               for: masked.text, level: effectiveLevel, technical: technical, isEnglish: prepared.isEnglishText
+               for: masked.text, level: effectiveLevel, technical: technical, isEnglish: prepared.isEnglishText,
+               checksPauseStops: options.repairsPauseStops, pauses: options.dictionary?.pauses
            ) == nil,
            glossary.isEmpty || !Self.mayRespell(masked.text, dictionary: options.dictionary) {
             return .finished(text: fallback, summary: noting(technical

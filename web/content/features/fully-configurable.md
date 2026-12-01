@@ -10,7 +10,7 @@ related: ["smart-model-selection", "push-to-talk", "silence-detection"]
 
 ## Make VocaMac Your Own
 
-![VocaMac Settings - Dictation page](/screenshots/settings-general.png)
+![VocaMac General settings: dictation key, hands-free mode, microphone, languages and overlay](/screenshots/settings-general.webp)
 
 VocaMac understands that everyone has different preferences. Some people use dictation occasionally. Others rely on it for hours every day. Some work in quiet offices. Others dictate in bustling environments. The app adapts to your workflow through comprehensive, intuitive settings.
 

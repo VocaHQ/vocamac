@@ -1,67 +1,43 @@
 {{- $p := hugo.Data.product -}}
 <footer class="site-footer">
-    <div class="shell">
-        <div class="footer-inner">
-            <div class="footer-brand">
-                <a class="brand" href="/">
-                    <img src="/brand/voca-logo.svg" alt="" width="28" height="28">
-                    <span>VocaMac</span>
-                </a>
-                <p>Native voice typing for macOS. Your speech is transcribed by a model running on your own Mac.</p>
-            </div>
-
-            <div class="footer-col">
-                <h2>Product</h2>
-                <ul>
-                    <li><a href="/#how-it-works">How it works</a></li>
-                    <li><a href="/#models">Models</a></li>
-                    <li><a href="/#privacy">Privacy</a></li>
-                    <li><a href="/features/">All features</a></li>
-                    <li><a href="/screenshots/">Screenshots</a></li>
-                </ul>
-            </div>
-
-            <div class="footer-col">
-                <h2>Features</h2>
-                <ul>
-                    <li><a href="/features/push-to-talk/">Push-to-talk dictation</a></li>
-                    <li><a href="/features/command-mode/">Edit text by voice</a></li>
-                    <li><a href="/features/transcribe-audio-files/">Transcribe audio files</a></li>
-                    <li><a href="/features/speech-engines/">Speech engines</a></li>
-                    <li><a href="/features/transcript-cleanup/">Transcript cleanup</a></li>
-                    <li><a href="/features/writing-styles/">Writing styles</a></li>
-                    <li><a href="/features/dictation-history/">Dictation history</a></li>
-                    <li><a href="/features/snippets/">Snippets</a></li>
-                </ul>
-            </div>
-
-            <div class="footer-col">
-                <h2>Install</h2>
-                <ul>
-                    <li><a href="/#install">Installation</a></li>
-                    <li><a href="{{ $p.stable.releasesURL }}">Releases</a></li>
-                    <li><a href="{{ $p.links.homebrewDoc }}">Homebrew guide</a></li>
-                    <li><a href="/enterprise/">Managed Macs (MDM)</a></li>
-                </ul>
-            </div>
-
-            <div class="footer-col">
-                <h2>Project</h2>
-                <ul>
-                    <li><a href="{{ $p.links.repo }}">Source on GitHub</a></li>
-                    <li><a href="{{ $p.links.issues }}">Issues</a></li>
-                    <li><a href="https://discord.gg/t6muquAJbm">Discord</a></li>
-                    <li><a href="https://x.com/vocahq">X @vocahq</a></li>
-                    <li><a href="{{ $p.links.license }}">{{ $p.license.id }} licence</a></li>
-                    <li><a href="/privacy/">Privacy policy</a></li>
-                    <li><a href="{{ $p.links.vocahq }}">Part of the Voca family</a></li>
-                </ul>
-            </div>
+    <nav class="footer-nav" aria-label="Footer">
+        <div>
+            <h2>Product</h2>
+            <a href="/#how-it-works">How it works</a>
+            <a href="/#models">Models</a>
+            <a href="/#privacy">Privacy</a>
+            <a href="/features/">All features</a>
+            <a href="/screenshots/">Screenshots</a>
         </div>
-
-        <div class="footer-base">
-            <span>{{ $p.license.id }}. Built in public by <a href="https://github.com/jatinkrmalik">{{ site.Params.author }}</a>.</span>
-            <span>Current release {{ $p.stable.tag }} &middot; {{ $p.requirements.osShort }} &middot; {{ $p.requirements.arch }}</span>
+        <div>
+            <h2>Install</h2>
+            <a href="{{ $p.stable.dmgURL }}">Download the DMG</a>
+            <a href="{{ $p.links.homebrewDoc }}">Homebrew guide</a>
+            <a href="{{ $p.stable.releasesURL }}">Releases</a>
+            <a href="/enterprise/">Managed Macs (MDM)</a>
         </div>
+        <div>
+            <h2>Project</h2>
+            <a href="{{ $p.links.repo }}">Source on GitHub</a>
+            <a href="{{ $p.links.issues }}">Issues</a>
+            <a href="{{ $p.links.license }}">{{ $p.license.id }} licence</a>
+            <a href="/privacy/">Privacy policy</a>
+        </div>
+        <div>
+            <h2>Say hello</h2>
+            <a href="{{ $p.links.vocahq }}">VocaHQ</a>
+            <a href="https://discord.gg/t6muquAJbm">Discord</a>
+            <a href="https://x.com/vocahq">X @vocahq</a>
+            <a href="mailto:hello@vocahq.com">hello@vocahq.com</a>
+        </div>
+        <div class="footer-note">
+            <h2>The short version</h2>
+            <p>Speech to text on your Mac, or on a server you run. Never on ours.</p>
+        </div>
+    </nav>
+    <p class="footer-wordmark" aria-hidden="true">vocamac<i class="caret" data-animate></i></p>
+    <div class="footer-base">
+        <span>{{ $p.license.id }}. Built in public by <a href="https://github.com/jatinkrmalik">{{ site.Params.author }}</a>.</span>
+        <span>Current release {{ $p.stable.tag }} &middot; {{ $p.requirements.osShort }} &middot; {{ $p.requirements.arch }}</span>
     </div>
 </footer>

@@ -10,7 +10,7 @@ related: ["github-release-updates", "fully-configurable", "push-to-talk"]
 
 ## Ready in the menu bar
 
-![VocaMac Settings showing Launch at Login toggle](/screenshots/settings-application.png)
+![VocaMac System settings with Open at login at the top](/screenshots/settings-system.webp)
 
 Enable **Launch at Login** in VocaMac's Application settings and macOS starts the app when you sign in. VocaMac uses Apple's SMAppService login-item API, and the setting is also visible in **System Settings → General → Login Items** (called **Login Items and Extensions** on macOS 15 and later). Onboarding offers the same switch, so most people never need to look for it.
 

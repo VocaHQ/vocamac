@@ -12,7 +12,7 @@ related: ["transcript-cleanup", "command-mode", "snippets"]
 
 The way you want dictation written depends on where it lands. A commit message, a Slack reply and a client email shouldn't all come out the same. The **Writing Styles** page in Settings lets you pick a style for each app you use.
 
-![VocaMac Settings showing the Writing Styles page with a style set for each app](/screenshots/settings-writing-styles.png)
+![VocaMac Styles: Plain, Chat and Slack styles for messaging apps, and the apps each style is used in](/screenshots/window-styles.webp)
 
 ## Pick a Style Per App
 

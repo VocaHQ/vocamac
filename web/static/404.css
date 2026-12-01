@@ -1,7 +1,7 @@
 /* 404 page only. A 1-bit nod to the Puzzle desk accessory that shipped
    with the 1984 Macintosh: pure black and white, flat fills, no images. */
 
-.nf-hero { padding: 4.5rem 0 4.5rem; }
+.nf-hero { padding: calc(var(--header-height) + 4.5rem) 0 4.5rem; }
 
 .nf-grid {
   display: grid;
@@ -181,7 +181,7 @@
 .nf-xkcd { margin-top: 1.6rem; color: var(--muted); }
 
 @media (max-width: 860px) {
-  .nf-hero { padding: 3rem 0 3.5rem; }
+  .nf-hero { padding: calc(var(--header-height) + 2.5rem) 0 3.5rem; }
   .nf-grid { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
 }
 

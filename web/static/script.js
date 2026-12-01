@@ -192,6 +192,150 @@
     }
   }
 
+  /* ---------- Motion: loops and videos run only on screen ----------
+     The markup is the final frame: without this script, or with reduced
+     motion, every clip shows its poster, the hero shows every word and every
+     fix, and nothing loops. Pause motion stops all of it. */
+
+  var animated = document.querySelectorAll("[data-animate]");
+  var loops = document.querySelectorAll("video[data-loop]");
+  var motionToggle = document.querySelector("[data-motion-toggle]");
+  var motionLabel = document.querySelector("[data-motion-label]");
+  var darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
+
+  // The <source media> list picks the clip; pick the poster the same way, so a
+  // dark or small-screen visitor never sees the other appearance first.
+  var narrowScreen = window.matchMedia("(max-width: 720px)");
+  document.querySelectorAll("video[data-poster-dark], video[data-poster-narrow]").forEach(function (video) {
+    var key = (narrowScreen.matches && video.getAttribute("data-poster-narrow") ? "data-poster-narrow" : "data-poster") +
+      (darkScheme.matches ? "-dark" : "");
+    var poster = video.getAttribute(key) || (darkScheme.matches ? video.getAttribute("data-poster-dark") : null);
+    if (poster) { video.poster = poster; }
+  });
+
+  if (animated.length || loops.length) {
+    var root = document.documentElement;
+    var motionPaused = false;
+    var inView = new Map();
+    var motionObserver = null;
+
+    var motionAllowed = function () {
+      return !reduceMotion.matches && !motionPaused && document.visibilityState === "visible";
+    };
+
+    var updateMotion = function () {
+      var allowed = motionAllowed();
+      root.classList.toggle("motion-paused", motionPaused);
+      animated.forEach(function (node) {
+        node.classList.toggle("is-playing", allowed && inView.get(node) === true);
+      });
+      loops.forEach(function (video) {
+        if (!allowed || !inView.get(video)) {
+          video.pause();
+        } else {
+          var playing = video.play();
+          if (playing) { playing.catch(function () {}); }
+        }
+      });
+    };
+
+    // Watched from the first moment motion is allowed: on load, or later when
+    // the visitor turns reduced motion off, so loops come back without a reload.
+    var allowMotion = function () {
+      if (!("IntersectionObserver" in window)) { return; }
+      if (!motionObserver) {
+        motionObserver = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) { inView.set(entry.target, entry.isIntersecting); });
+          updateMotion();
+        }, { threshold: 0.25 });
+        animated.forEach(function (node) { motionObserver.observe(node); });
+        loops.forEach(function (video) { motionObserver.observe(video); });
+      }
+      if (motionToggle) { motionToggle.hidden = false; }
+      updateMotion();
+    };
+
+    if (!reduceMotion.matches) { allowMotion(); }
+
+    if (motionToggle) {
+      motionToggle.addEventListener("click", function () {
+        motionPaused = !motionPaused;
+        motionToggle.setAttribute("aria-pressed", String(motionPaused));
+        if (motionLabel) { motionLabel.textContent = motionPaused ? "Play motion" : "Pause motion"; }
+        updateMotion();
+      });
+    }
+
+    document.addEventListener("visibilitychange", updateMotion);
+    if (reduceMotion.addEventListener) {
+      reduceMotion.addEventListener("change", function () {
+        if (reduceMotion.matches) {
+          loops.forEach(function (video) { video.pause(); });
+          animated.forEach(function (node) { node.classList.remove("is-playing"); });
+          if (motionToggle) { motionToggle.hidden = true; }
+        } else {
+          allowMotion();
+        }
+      });
+    }
+  }
+
+  /* ---------- Hero: follow the clip with the bubble, the fixes and the
+     menu-bar icon in the header ----------
+     The phases exist only while the clip plays. Paused (off screen, hidden
+     tab, Pause motion, reduced motion) the stage shows its final state. */
+
+  var stage = document.querySelector("[data-stage]");
+  var heroVideo = document.querySelector("[data-hero-video]");
+  var sayWords = stage ? stage.querySelector("[data-words]") : null;
+
+  if (stage && heroVideo && sayWords) {
+    var cues = (heroVideo.getAttribute("data-cues") || "1,7,7.45").split(",").map(Number);
+    var listenAt = cues[0];
+    var thinkAt = cues[1];
+    var doneAt = cues[2];
+    var wordSpans = sayWords.textContent.trim().split(/\s+/).map(function (word) {
+      var span = document.createElement("span");
+      span.textContent = word;
+      return span;
+    });
+    sayWords.textContent = "";
+    wordSpans.forEach(function (span, index) {
+      if (index) { sayWords.appendChild(document.createTextNode(" ")); }
+      sayWords.appendChild(span);
+    });
+
+    var setHeaderState = function (state) {
+      if (!header) { return; }
+      if (state) { header.setAttribute("data-state", state); } else { header.removeAttribute("data-state"); }
+    };
+
+    var frame = 0;
+    var follow = function () {
+      var t = heroVideo.currentTime;
+      var phase = t < listenAt ? "idle" : t < thinkAt ? "listen" : t < doneAt ? "think" : "done";
+      if (stage.getAttribute("data-phase") !== phase) {
+        stage.setAttribute("data-phase", phase);
+        setHeaderState(phase === "listen" ? "recording" : phase === "think" ? "processing" : null);
+      }
+      var said = phase === "idle" ? 0 : phase === "listen"
+        ? Math.ceil(((t - listenAt) / (thinkAt - listenAt)) * wordSpans.length)
+        : wordSpans.length;
+      wordSpans.forEach(function (span, index) { span.classList.toggle("is-said", index < said); });
+      if (!heroVideo.paused) { frame = window.requestAnimationFrame(follow); }
+    };
+
+    heroVideo.addEventListener("play", function () {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(follow);
+    });
+    heroVideo.addEventListener("pause", function () {
+      window.cancelAnimationFrame(frame);
+      stage.removeAttribute("data-phase");
+      setHeaderState(null);
+    });
+  }
+
   /* ---------- Table of contents highlighting ---------- */
 
   var toc = document.querySelector("[data-toc]");
@@ -263,7 +407,7 @@
     }
   }
 
-  var shotImages = document.querySelectorAll(".shot-frame img, .prose img[src*='/screenshots/']");
+  var shotImages = document.querySelectorAll(".mac-glass img, .shot-surface img, .prose img[src*='/screenshots/']");
 
   if (shotImages.length && typeof HTMLDialogElement === "function") {
     var lightbox = document.createElement("dialog");
@@ -313,7 +457,7 @@
     };
 
     shotImages.forEach(function (img) {
-      var hit = img.closest(".shot-frame") || img;
+      var hit = img.closest(".mac-glass") || img;
       hit.classList.add("is-zoomable");
       hit.setAttribute("role", "button");
       hit.setAttribute("tabindex", "0");

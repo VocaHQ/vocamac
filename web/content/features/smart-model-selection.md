@@ -16,7 +16,7 @@ VocaMac can inspect the Mac's Apple Silicon hardware and available memory to rec
 
 ## The stable model catalog
 
-![VocaMac Settings showing the Speech Model page](/screenshots/settings-models.png)
+![VocaMac Settings showing the Speech Model page](/screenshots/settings-models.webp)
 
 The stable release includes Tiny, Base, Small and Small (Compact), compact Large v3 and Distil Large variants, and the full Large v3 model. Their approximate download sizes range from 77 MB to 1.6 GB. VocaMac shows the local model state and resource guidance in Settings.
 

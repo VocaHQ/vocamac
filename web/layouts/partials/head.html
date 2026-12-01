@@ -36,8 +36,11 @@
     <meta name="author" content="{{ site.Params.author }}">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ .Permalink }}">
-    <meta name="theme-color" content="#f4f1e8">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#f4f1e8" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0e1713" media="(prefers-color-scheme: dark)">
 
+    <link rel="icon" type="image/svg+xml" href="/brand/voca-logo.svg">
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">

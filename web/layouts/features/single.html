@@ -33,7 +33,7 @@
             <div>
                 <p class="section-tag">VocaMac feature</p>
                 <h1 id="page-title">{{ .Title }}</h1>
-                <p>{{ .Params.subtitle }}</p>
+                <p>{{ .Params.subtitle | markdownify }}</p>
             </div>
         </div>
     </div>

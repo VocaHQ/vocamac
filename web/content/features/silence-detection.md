@@ -10,7 +10,7 @@ related: ["double-tap-toggle", "push-to-talk", "fully-configurable"]
 
 ## How It Works
 
-![VocaMac audio settings showing silence detection thresholds](/screenshots/settings-audio.png)
+![VocaMac General settings: dictation key, hands-free mode, microphone and overlay](/screenshots/settings-general.webp)
 
 Silence detection is VocaMac's intelligent feature that automatically stops recording when it detects you've finished speaking. You don't have to manually stop. Just speak, and when you pause, the app listens to the ambient sound in your environment and decides when recording should end.
 

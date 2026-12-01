@@ -10,7 +10,7 @@ related: ["clipboard-preservation", "writing-styles", "push-to-talk"]
 
 ## Dictate where you already work
 
-![VocaMac popover showing transcription result](/screenshots/popover-panel.png)
+![VocaMac menu panel showing the last dictation, ready to paste again](/screenshots/menu-panel.webp)
 
 VocaMac is designed for browsers, editors, terminals, chat apps, and documents without requiring a separate transcription window. Finish speaking, and the result is inserted at the active cursor through macOS accessibility and keyboard events.
 

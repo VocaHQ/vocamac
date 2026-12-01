@@ -1,0 +1,33 @@
+{{- /*
+  A real VocaMac render from static/screenshots, light and dark.
+
+  Usage: {{ partial "shot.html" (dict "name" "window-home" "alt" "…" "sizes" "(max-width: 760px) 100vw, 860px") }}
+
+  For each name the folder holds <name>.webp (2x, 1760 px for windows) and, when
+  they exist, <name>-sm.webp (1x), <name>-dark.webp and <name>-dark-sm.webp.
+  The dark source is chosen by prefers-color-scheme, so a visitor downloads only
+  the appearance they see. Dimensions come from the file itself.
+*/ -}}
+{{- $name := .name -}}
+{{- $sizes := default "100vw" .sizes -}}
+{{- $base := resources.Get (printf "screenshots/%s.webp" $name) -}}
+{{- if not $base }}{{ errorf "shot.html: screenshots/%s.webp is missing" $name }}{{ end -}}
+{{- $set := "" -}}
+{{- with resources.Get (printf "screenshots/%s-sm.webp" $name) -}}
+  {{- $set = printf "/screenshots/%s-sm.webp %dw, /screenshots/%s.webp %dw" $name .Width $name $base.Width -}}
+{{- else -}}
+  {{- $set = printf "/screenshots/%s.webp %dw" $name $base.Width -}}
+{{- end -}}
+{{- $dark := "" -}}
+{{- with resources.Get (printf "screenshots/%s-dark.webp" $name) -}}
+  {{- $darkBase := . -}}
+  {{- with resources.Get (printf "screenshots/%s-dark-sm.webp" $name) -}}
+    {{- $dark = printf "/screenshots/%s-dark-sm.webp %dw, /screenshots/%s-dark.webp %dw" $name .Width $name $darkBase.Width -}}
+  {{- else -}}
+    {{- $dark = printf "/screenshots/%s-dark.webp %dw" $name $darkBase.Width -}}
+  {{- end -}}
+{{- end -}}
+<picture>
+{{- with $dark }}<source media="(prefers-color-scheme: dark)" srcset="{{ . }}" sizes="{{ $sizes }}">{{ end -}}
+<img src="/screenshots/{{ $name }}.webp" srcset="{{ $set }}" sizes="{{ $sizes }}" alt="{{ .alt }}" width="{{ $base.Width }}" height="{{ $base.Height }}" loading="lazy" decoding="async"{{ with .title }} title="{{ . }}"{{ end }}{{ with .class }} class="{{ . }}"{{ end }}>
+</picture>

@@ -221,8 +221,8 @@ test("keeps content available without javascript", () => {
 });
 
 test("the full model tables live on /models/ and match product.toml", () => {
-  assert.match(modelsPage, /<caption>WhisperKit models available in v1\.3\.1<\/caption>/);
-  assert.match(modelsPage, /<caption>Additional engines and models available in v1\.3\.1<\/caption>/);
+  assert.match(modelsPage, /<caption>WhisperKit models available in v1\.3\.2<\/caption>/);
+  assert.match(modelsPage, /<caption>Additional engines and models available in v1\.3\.2<\/caption>/);
   assert.match(modelsPage, /<th scope="col">RAM<\/th>/);
   assert.ok(catalogNames.length >= 20, "product.toml lists the model catalog");
   for (const name of catalogNames) assert.ok(modelsPage.includes(`<th scope="row">${name}</th>`), `${name} is on /models/`);

@@ -11,7 +11,7 @@ Open-source dictation for macOS. Your voice is transcribed on your Mac.</p>
   <a href="https://github.com/VocaHQ/vocamac/releases/latest"><img src="https://img.shields.io/github/v/release/VocaHQ/vocamac?label=Release" alt="Latest release"></a>
   <a href="https://github.com/VocaHQ/vocamac/actions/workflows/ci.yml"><img src="https://github.com/VocaHQ/vocamac/actions/workflows/ci.yml/badge.svg" alt="Build & Test"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/VocaHQ/vocamac"><img src="https://api.scorecard.dev/projects/github.com/VocaHQ/vocamac/badge" alt="OpenSSF Scorecard"></a>
-  <a href="https://www.gnu.org/licenses/agpl-3.0"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg" alt="License: AGPL-3.0"></a>
+  <a href="https://www.gnu.org/licenses/agpl-3.0"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg" alt="License: aGPL-3.0"></a>
   <a href="https://discord.gg/t6muquAJbm"><img src="https://img.shields.io/discord/1538633755877580810?logo=discord&logoColor=white&label=Discord" alt="Discord"></a>
 </p>
 
@@ -23,7 +23,10 @@ Open-source dictation for macOS. Your voice is transcribed on your Mac.</p>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/popover-panel.png" alt="The VocaMac menu: status, microphone, writing style and the last dictation" width="360">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/menu-panel-dark.png">
+    <img src="docs/screenshots/menu-panel.png" alt="The VocaMac menu: status, shortcut, microphone, writing style and the last dictation" width="360">
+  </picture>
 </p>
 
 ## Why VocaMac
@@ -113,16 +116,69 @@ Sizes, languages, and the full list are in [docs/MODELS.md](docs/MODELS.md).
 <summary>Show screenshots</summary>
 <br>
 
-| | |
-|---|---|
-| ![Dictation settings](docs/screenshots/settings-general.png) | ![Speech model settings](docs/screenshots/settings-models.png) |
-| Dictation | Speech Model |
-| ![Writing styles](docs/screenshots/settings-writing-styles.png) | ![Dictionary](docs/screenshots/settings-dictionary.png) |
-| Writing Styles | Dictionary |
-| ![Smart Cleanup](docs/screenshots/settings-cleanup.png) | ![History](docs/screenshots/settings-history.png) |
-| Smart Cleanup | History |
-| ![Recording indicator](docs/screenshots/cursor-indicator.png) | ![Update window](docs/screenshots/update-ux.png) |
-| Recording indicator | In-app update |
+<table>
+<tr>
+<td width="50%">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.png"><img src="docs/screenshots/home.png" alt="Home: each dictation, with the app it went to"></picture>
+<br><b>Home</b> · Each dictation, with the app it went to
+</td>
+<td width="50%">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/insights-dark.png"><img src="docs/screenshots/insights.png" alt="Insights: your year in words, and where you dictate"></picture>
+<br><b>Insights</b> · Your year in words, and where you dictate
+</td>
+</tr>
+<tr>
+<td width="50%">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dictionary-dark.png"><img src="docs/screenshots/dictionary.png" alt="Dictionary: names and jargon, spelled your way"></picture>
+<br><b>Dictionary</b> · Names and jargon, spelled your way
+</td>
+<td width="50%">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/styles-dark.png"><img src="docs/screenshots/styles.png" alt="Styles: how your words look in each app"></picture>
+<br><b>Styles</b> · How your words look in each app
+</td>
+</tr>
+<tr>
+<td width="50%">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/snippets-dark.png"><img src="docs/screenshots/snippets.png" alt="Snippets: say a word, get the whole thing"></picture>
+<br><b>Snippets</b> · Say a word, get the whole thing
+</td>
+<td width="50%">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/commands-dark.png"><img src="docs/screenshots/commands.png" alt="Commands: select text, say what to change"></picture>
+<br><b>Commands</b> · Select text, say what to change
+</td>
+</tr>
+<tr>
+<td width="50%">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-models-dark.png"><img src="docs/screenshots/settings-models.png" alt="Models: pick a speech model that runs on your Mac"></picture>
+<br><b>Models</b> · Pick a speech model that runs on your Mac
+</td>
+<td width="50%">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-cleanup-dark.png"><img src="docs/screenshots/settings-cleanup.png" alt="Smart Cleanup: a local model tidies what you said"></picture>
+<br><b>Smart Cleanup</b> · A local model tidies what you said
+</td>
+</tr>
+<tr>
+<td width="50%">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-general-dark.png"><img src="docs/screenshots/settings-general.png" alt="General: dictation key, microphone, languages"></picture>
+<br><b>General</b> · Dictation key, microphone, languages
+</td>
+<td width="50%">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-privacy-dark.png"><img src="docs/screenshots/settings-privacy.png" alt="Privacy and History: what is kept, and for how long"></picture>
+<br><b>Privacy and History</b> · What is kept, and for how long
+</td>
+</tr>
+<tr>
+<td width="50%">
+<img src="docs/screenshots/overlay-recording.png" alt="Recording pill at the cursor: a waveform and a timer" width="300"><br>
+<img src="docs/screenshots/overlay-live-words.png" alt="Live panel at the cursor showing the words as you speak" width="380">
+<br><b>At your cursor</b> · The recording pill, or your words as you speak
+</td>
+<td width="50%">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/onboarding-welcome-dark.png"><img src="docs/screenshots/onboarding-welcome.png" alt="Setup: a short first run: permissions, shortcut and a model"></picture>
+<br><b>Setup</b> · A short first run: permissions, shortcut and a model
+</td>
+</tr>
+</table>
 
 </details>
 

@@ -203,6 +203,13 @@ final class DictationPresentationTests: XCTestCase {
         // the 110M. The post-download check used the balanced pick and
         // returned with the shown model downloaded but never loaded.
         state.availableModels = [.tiny, .parakeetTdtCtc110m, .cohereTranscribe].map { model($0, downloaded: $0 == .tiny) }
+        // Cohere needs about 5 GB on first load, and a suggestion has to fit
+        // in half of installed memory. Pin a 32 GB Mac so the 7 GB CI runner
+        // reaches the same pick as a developer machine.
+        state.systemCapabilities = SystemCapabilities(
+            isAppleSilicon: true, physicalMemoryGB: 32, processorName: "Apple M3 Max",
+            coreCount: 14, supportsMetalAcceleration: true, recommendedModel: .largeV3Turbo
+        )
         state.setOnboardingSpokenLanguages(["en"])
         state.modelRecommendationPriority = .accuracy
         XCTAssertEqual(state.speechModelRecommendation?.model, .cohereTranscribe)

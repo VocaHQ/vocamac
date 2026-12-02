@@ -13,7 +13,7 @@ By default, the command follows the model and language currently selected in the
 ```bash
 /Applications/VocaMac.app/Contents/MacOS/VocaMac \
   --transcribe-file /path/to/audio.wav \
-  --model parakeet-tdt-0.6b-v2 \
+  --model parakeet-unified-en-0.6b \
   --language en \
   --json
 ```
@@ -30,7 +30,7 @@ Successful transcription writes exactly one JSON object to stdout (see [Plain te
   "detected_language": "en",
   "duration_seconds": 0.72,
   "engine": "parakeet",
-  "model": "parakeet-tdt-0.6b-v2",
+  "model": "parakeet-unified-en-0.6b",
   "text": "Transcribed text"
 }
 ```
@@ -47,15 +47,18 @@ The response is a `models` array whose entries have this schema:
 
 ```json
 {
-  "id": "parakeet-tdt-0.6b-v2",
-  "name": "Parakeet v2 (English)",
+  "id": "parakeet-unified-en-0.6b",
+  "name": "Parakeet Unified (English)",
   "engine": "parakeet",
   "selected": true,
   "downloaded": true,
   "supported": true,
-  "system_managed": false
+  "system_managed": false,
+  "legacy": false
 }
 ```
+
+`legacy` is true for models the app no longer offers in its picker. They still load and transcribe when named with `--model`.
 
 Failures exit nonzero and write a JSON error to stderr, for example:
 

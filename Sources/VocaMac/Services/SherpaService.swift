@@ -625,6 +625,17 @@ final class SherpaService: @unchecked Sendable {
                 nemoCtc: sherpaOnnxOfflineNemoEncDecCtcModelConfig(model: path(model)),
                 numThreads: numThreads
             )
+        case .nemoTransducer(let encoder, let decoder, let joiner):
+            modelConfig = sherpaOnnxOfflineModelConfig(
+                tokens: path(spec.tokensFile),
+                transducer: sherpaOnnxOfflineTransducerModelConfig(
+                    encoder: path(encoder),
+                    decoder: path(decoder),
+                    joiner: path(joiner)
+                ),
+                numThreads: numThreads,
+                modelType: "nemo_transducer"
+            )
         case .canary(let encoder, let decoder, let supportedLanguages):
             let canaryLanguage = supportedLanguages.contains(language) ? language : "en"
             modelConfig = sherpaOnnxOfflineModelConfig(

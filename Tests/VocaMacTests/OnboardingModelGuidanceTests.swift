@@ -82,15 +82,15 @@ final class OnboardingModelGuidanceTests: XCTestCase {
     }
 
     func testLanguageSpecialistsFollowExplicitCoverage() {
-        let available = models([.small, .senseVoiceSmall, .gigaamV3, .parakeetV3, .canary180mFlash])
+        let available = models([.small, .senseVoiceNeuralEngine, .gigaamV4, .parakeetV3, .canary180mFlash])
 
         XCTAssertEqual(
             OnboardingModelGuidance.recommendation(for: "ru", availableModels: available)?.model,
-            .gigaamV3
+            .gigaamV4
         )
         XCTAssertEqual(
             OnboardingModelGuidance.recommendation(for: "ja", availableModels: available)?.model,
-            .senseVoiceSmall
+            .senseVoiceNeuralEngine
         )
         XCTAssertEqual(
             OnboardingModelGuidance.recommendation(for: "fr", availableModels: available)?.model,

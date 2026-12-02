@@ -577,7 +577,8 @@ struct CalmAllSpeechModels: View {
                 name: CalmModelText.name(size),
                 variant: CalmModelText.variant(size, isBundled: appState.modelManager.bundledModelFolder(for: size) != nil),
                 meta: CalmModelText.meta(size, systemLanguages: appState.appleSpeechLanguages),
-                warning: CalmModelText.misfit(size, spoken: spoken, systemLanguages: appState.appleSpeechLanguages)
+                warning: CalmModelText.retired(size)
+                    ?? CalmModelText.misfit(size, spoken: spoken, systemLanguages: appState.appleSpeechLanguages)
                     ?? fitWarning(size, isDownloaded: model.isDownloaded),
                 tag: model.isSupported ? nil : "Experimental",
                 isSelected: isSelected,

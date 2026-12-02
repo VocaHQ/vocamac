@@ -24,6 +24,7 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
     case largeV3LatestTurbo           = "large-v3-v20240930_turbo"
     case largeV3                      = "large-v3"
     case largeV3Turbo                 = "large-v3_turbo"
+    case largeV3Compact               = "large-v3_947MB"
     case medium                       = "medium"
     case vocaHinglish                 = "voca-hinglish"
 
@@ -45,6 +46,7 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
     case moonshineBase                = "moonshine-v2-base-en"
     case senseVoiceSmall              = "sense-voice-small"
     case gigaamV3                     = "gigaam-v3-russian"
+    case gigaamV4                     = "gigaam-v4-ru-en"
     case canary180mFlash              = "canary-180m-flash"
     case qwen3Asr06B                  = "qwen3-asr-0.6b"
     case cohereTranscribe             = "cohere-transcribe-14-lang"
@@ -62,7 +64,7 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
             return .parakeet
         case .appleSpeech:
             return .appleSpeech
-        case .moonshineTiny, .moonshineBase, .senseVoiceSmall, .gigaamV3, .canary180mFlash,
+        case .moonshineTiny, .moonshineBase, .senseVoiceSmall, .gigaamV3, .gigaamV4, .canary180mFlash,
              .qwen3Asr06B, .cohereTranscribe:
             return .sherpaOnnx
         case .customEndpoint:
@@ -195,9 +197,7 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
     static let standardCatalog: [ModelSize] = [
         .parakeetUltra,
         .parakeetV3,
-        .parakeetRedux,
         .parakeetUnified,
-        .parakeetV2,
         .nemotronUnified,
         .parakeetTdtCtc110m,
         .tiny,
@@ -205,17 +205,13 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         .small,
         .smallCompact,
         .largeV3LatestTurboCompact,
-        .distilLargeV3Compact,
-        .distilLargeV3TurboCompact,
-        .largeV3LatestCompact,
-        .largeV3Latest,
+        .largeV3Compact,
         .vocaHinglish,
         .appleSpeech,
         .moonshineTiny,
         .moonshineBase,
-        .senseVoiceSmall,
         .senseVoiceNeuralEngine,
-        .gigaamV3,
+        .gigaamV4,
         .qwen3Asr06B,
         .cohereTranscribe,
         .customEndpoint,
@@ -237,8 +233,39 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
     /// language, M1 Pro, 2026-11-10: 8.0 % WER against 5.5 % and 6.3 %; in
     /// French alone the three were within one error) and was the slowest in
     /// every language. See docs/MODELS.md.
+    ///
+    /// The 2026-12 catalog review retired the models another entry now
+    /// covers at the same size or less (docs/MODELS.md, "Superseded
+    /// models"): Parakeet v2 (Parakeet Unified), Parakeet Redux (v3), both Distil-Whisper builds (Parakeet Unified for English,
+    /// Large v3 Turbo Compact for Whisper), the two "Large v3 Latest" builds
+    /// (the same Turbo checkpoint as Large v3 Turbo Compact), SenseVoice on
+    /// ONNX (the same weights on the Neural Engine) and GigaAM v3 (v4).
     var isLegacy: Bool {
-        self == .medium || self == .canary180mFlash
+        self == .medium || Self.retired.contains(self)
+    }
+
+    /// Models replaced by another catalog entry. Unlike Medium, which
+    /// WhisperKit may still list for a device, these stay out of the picker
+    /// even when WhisperKit supports them.
+    static let retired: Set<ModelSize> = [
+        .canary180mFlash,
+        .parakeetV2, .parakeetRedux,
+        .distilLargeV3Compact, .distilLargeV3TurboCompact,
+        .largeV3LatestCompact, .largeV3Latest,
+        .senseVoiceSmall, .gigaamV3,
+    ]
+
+    /// The catalog entry that replaces a retired model, named on its row.
+    var replacement: ModelSize? {
+        switch self {
+        case .parakeetV2, .distilLargeV3Compact, .distilLargeV3TurboCompact: return .parakeetUnified
+        case .parakeetRedux:                    return .parakeetV3
+        case .largeV3LatestCompact, .largeV3Latest: return .largeV3LatestTurboCompact
+        case .senseVoiceSmall:                  return .senseVoiceNeuralEngine
+        case .gigaamV3:                         return .gigaamV4
+        case .canary180mFlash:                  return .parakeetV3
+        default:                                return nil
+        }
     }
 
     /// Models offered for manual selection but never suggested: not by
@@ -250,7 +277,11 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
     /// English and German, and Redux takes about 24 s to load from CoreML's
     /// cache against v3's 0.3 s. Their only win is the smaller download,
     /// which the memory-based picks would otherwise mistake for "lightest".
-    static let excludedFromSuggestions: Set<ModelSize> = [.smallCompact, .parakeetRedux]
+    ///
+    /// Whisper Large v3 (Compact) is the real Large v3, which translates,
+    /// but decodes with 32 decoder layers against Turbo's 4: it is for
+    /// someone who asks for it, not a default.
+    static let excludedFromSuggestions: Set<ModelSize> = [.smallCompact, .parakeetRedux, .largeV3Compact]
 
     /// Whether onboarding and the Settings picks may suggest this model.
     var isSuggestible: Bool {
@@ -267,11 +298,12 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         case .largeV3LatestTurboCompact: return "Large v3 Turbo (Compact)"
         case .distilLargeV3Compact:      return "Distil Large v3 (Compact)"
         case .distilLargeV3TurboCompact: return "Distil Large v3 Turbo"
-        case .largeV3LatestCompact:      return "Large v3 Latest (Compact)"
-        case .largeV3Latest:             return "Large v3 Latest (Best)"
+        case .largeV3LatestCompact:      return "Large v3 Turbo (Compact, older build)"
+        case .largeV3Latest:             return "Large v3 Turbo (Full precision)"
         case .largeV3LatestTurbo:        return "Large v3 Latest Turbo"
         case .largeV3:                   return "Large v3"
         case .largeV3Turbo:              return "Large v3 Turbo"
+        case .largeV3Compact:            return "Large v3 (Compact)"
         case .medium:                    return "Medium (Legacy)"
         case .vocaHinglish:              return "Voca Hinglish"
         case .parakeetUltra:             return "Parakeet Ultra (Multilingual)"
@@ -287,6 +319,7 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         case .senseVoiceSmall:           return "SenseVoice (Chinese +4)"
         case .senseVoiceNeuralEngine:    return "SenseVoice Neural Engine (Chinese +4)"
         case .gigaamV3:                  return "GigaAM v3 (Russian)"
+        case .gigaamV4:                  return "GigaAM v4 (Russian)"
         case .canary180mFlash:           return "Canary 180M (EN/ES/DE/FR)"
         case .qwen3Asr06B:               return "Qwen3 ASR 0.6B (30 Languages)"
         case .cohereTranscribe:          return "Cohere Transcribe (14 Languages)"
@@ -320,6 +353,7 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         case .largeV3LatestTurbo:        return 1_638_464_446
         case .largeV3:                   return 3_090_319_899
         case .largeV3Turbo:              return 3_195_115_988
+        case .largeV3Compact:            return 948_108_786
         case .medium:                    return 1_529_654_233
         case .vocaHinglish:              return 824_300_479
         case .parakeetUltra:             return 632_314_500
@@ -342,6 +376,7 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         // FluidInference/sensevoice-small-coreml.
         case .senseVoiceNeuralEngine:    return 239_913_642
         case .gigaamV3:                  return 225_266_401
+        case .gigaamV4:                  return 247_778_514
         case .canary180mFlash:           return 207_476_042
         case .qwen3Asr06B:               return 1_000_089_677
         case .cohereTranscribe:          return 2_889_366_679
@@ -401,7 +436,7 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
     var hasPalettizedWeights: Bool {
         switch self {
         case .smallCompact, .largeV3LatestTurboCompact, .distilLargeV3Compact, .distilLargeV3TurboCompact,
-             .largeV3LatestCompact, .vocaHinglish:
+             .largeV3LatestCompact, .largeV3Compact, .vocaHinglish:
             return true
         default:
             return false
@@ -423,6 +458,7 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         case .largeV3LatestTurbo:        return 9
         case .largeV3:                   return 16
         case .largeV3Turbo:              return 10
+        case .largeV3Compact:            return 12
         case .medium:                    return 8
         case .vocaHinglish:              return 8
         case .parakeetUltra:             return 1
@@ -438,6 +474,7 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         case .senseVoiceSmall:           return 3
         case .senseVoiceNeuralEngine:    return 1
         case .gigaamV3:                  return 3
+        case .gigaamV4:                  return 3
         case .canary180mFlash:           return 4
         case .qwen3Asr06B:               return 4
         case .cohereTranscribe:          return 5
@@ -455,11 +492,12 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         case .largeV3LatestTurboCompact: return "Excellent"
         case .distilLargeV3Compact:      return "Excellent"
         case .distilLargeV3TurboCompact: return "Excellent"
-        case .largeV3LatestCompact:      return "Best"
-        case .largeV3Latest:             return "Best"
+        case .largeV3LatestCompact:      return "Excellent"
+        case .largeV3Latest:             return "Excellent"
         case .largeV3LatestTurbo:        return "Best"
         case .largeV3:                   return "Best"
         case .largeV3Turbo:              return "Best"
+        case .largeV3Compact:            return "Best"
         case .medium:                    return "Legacy"
         case .vocaHinglish:              return "Best for Hindi"
         case .parakeetUltra:             return "Excellent"
@@ -475,6 +513,7 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         case .senseVoiceSmall:           return "Great"
         case .senseVoiceNeuralEngine:    return "Great"
         case .gigaamV3:                  return "Great"
+        case .gigaamV4:                  return "Excellent"
         case .canary180mFlash:           return "Great"
         case .qwen3Asr06B:               return "Excellent"
         case .cohereTranscribe:          return "Best"

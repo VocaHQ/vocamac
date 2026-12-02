@@ -369,23 +369,27 @@ final class AppStateModelLoadingTests: XCTestCase {
     @MainActor
     func testSetupKeepsLargeSupportedWhenMediumIsNotRecommended() {
         let modelManager = MockModelManager()
-        modelManager.defaultModel = "openai_whisper-large-v3-v20240930"
+        modelManager.defaultModel = "openai_whisper-large-v3-v20240930_turbo_632MB"
         modelManager.supportedModelNames = [
             "openai_whisper-tiny",
             "openai_whisper-base",
             "openai_whisper-small",
+            "openai_whisper-large-v3-v20240930_turbo_632MB",
             "openai_whisper-large-v3-v20240930",
             "openai_whisper-large-v3-v20240930_626MB",
         ]
 
         let (appState, _) = AppState.makeTestState(modelManager: modelManager)
 
-        XCTAssertEqual(appState.deviceRecommendedModel, "openai_whisper-large-v3-v20240930")
+        XCTAssertEqual(appState.deviceRecommendedModel, "openai_whisper-large-v3-v20240930_turbo_632MB")
         XCTAssertNil(appState.availableModels.first(where: { $0.size == .medium }))
         XCTAssertEqual(
-            appState.availableModels.first(where: { $0.size == .largeV3Latest })?.isSupported,
+            appState.availableModels.first(where: { $0.size == .largeV3LatestTurboCompact })?.isSupported,
             true
         )
+        // Retired builds stay out of the list although WhisperKit supports them.
+        XCTAssertNil(appState.availableModels.first(where: { $0.size == .largeV3Latest }))
+        XCTAssertNil(appState.availableModels.first(where: { $0.size == .largeV3LatestCompact }))
     }
 
     /// Canary 180M Flash is legacy: sherpa-onnx reports it supported, but
@@ -792,18 +796,18 @@ final class AppStateModelLoadingTests: XCTestCase {
         // SenseVoice takes its recognition language when the recognizer is
         // built, so the change only lands on reload.
         let modelManager = MockModelManager()
-        modelManager.downloadedModels = [.senseVoiceSmall]
+        modelManager.downloadedModels = [.senseVoiceNeuralEngine]
         let (appState, mocks) = AppState.makeTestState(modelManager: modelManager)
 
-        await appState.loadModel(.senseVoiceSmall)
-        XCTAssertEqual(appState.currentModel?.size, .senseVoiceSmall)
+        await appState.loadModel(.senseVoiceNeuralEngine)
+        XCTAssertEqual(appState.currentModel?.size, .senseVoiceNeuralEngine)
         let loadsAfterInitial = mocks.transcriber.loadRequests.count
 
         appState.selectedLanguage = "zh"
         await appState.reloadModelForLanguageChangeIfNeeded()
 
         XCTAssertEqual(mocks.transcriber.loadRequests.count, loadsAfterInitial + 1)
-        XCTAssertEqual(mocks.transcriber.loadRequests.last?.name, "sense-voice-small")
+        XCTAssertEqual(mocks.transcriber.loadRequests.last?.name, "sensevoice-small-coreml")
     }
 
     @MainActor
@@ -859,10 +863,10 @@ final class AppStateModelLoadingTests: XCTestCase {
         await appState.languageDidChange()
         await englishPreparation.value
 
-        XCTAssertEqual(modelManager.downloadRequests, [.parakeetUnified, .gigaamV3])
+        XCTAssertEqual(modelManager.downloadRequests, [.parakeetUnified, .gigaamV4])
         XCTAssertEqual(modelManager.cancelledDownloads, [.parakeetUnified])
-        XCTAssertEqual(mocks.transcriber.loadRequests.map(\.name), ["gigaam-v3-russian"])
-        XCTAssertEqual(appState.currentModel?.size, .gigaamV3)
+        XCTAssertEqual(mocks.transcriber.loadRequests.map(\.name), ["gigaam-v4-ru-en"])
+        XCTAssertEqual(appState.currentModel?.size, .gigaamV4)
     }
 
     @MainActor
@@ -926,10 +930,10 @@ final class AppStateModelLoadingTests: XCTestCase {
         // Settings and the onboarding wizard both watch selectedLanguage, and
         // the wizard is opened from Settings, so one change fires both.
         let modelManager = MockModelManager()
-        modelManager.downloadedModels = [.senseVoiceSmall]
+        modelManager.downloadedModels = [.senseVoiceNeuralEngine]
         let (appState, mocks) = AppState.makeTestState(modelManager: modelManager)
 
-        await appState.loadModel(.senseVoiceSmall)
+        await appState.loadModel(.senseVoiceNeuralEngine)
         let loadsAfterInitial = mocks.transcriber.loadRequests.count
 
         appState.selectedLanguage = "zh"

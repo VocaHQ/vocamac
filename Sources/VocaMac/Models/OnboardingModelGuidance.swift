@@ -145,15 +145,15 @@ enum OnboardingModelGuidance {
             ]
         case "ru":
             specialists = [OnboardingModelRecommendation(
-                model: .gigaamV3,
+                model: .gigaamV4,
                 title: "Russian specialist",
-                explanation: "A compact speech model built specifically for Russian dictation."
+                explanation: "A compact speech model built for Russian dictation, which also understands English."
             )]
         case "zh", "ja", "ko":
             specialists = [OnboardingModelRecommendation(
-                model: .senseVoiceSmall,
+                model: .senseVoiceNeuralEngine,
                 title: "East Asian language specialist",
-                explanation: "A compact model with explicit Chinese, Japanese, Korean, and English support."
+                explanation: "A compact model with explicit Chinese, Japanese, Korean, and English support. Runs on the Neural Engine."
             )]
         default:
             // Parakeet's European languages: far faster than Whisper Small

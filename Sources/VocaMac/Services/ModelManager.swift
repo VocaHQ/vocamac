@@ -322,6 +322,8 @@ final class ModelManager: @unchecked Sendable {
             return "openai_whisper-large-v3-v20240930_turbo"
         case .largeV3:
             return "openai_whisper-large-v3"
+        case .largeV3Compact:
+            return "openai_whisper-large-v3_947MB"
         case .largeV3Turbo:
             return "openai_whisper-large-v3_turbo"
         case .medium:
@@ -331,7 +333,7 @@ final class ModelManager: @unchecked Sendable {
         case .parakeetUltra, .parakeetV3, .parakeetRedux, .parakeetV2, .parakeetUnified, .parakeetTdtCtc110m,
              .nemotronUnified,
              .senseVoiceNeuralEngine, .appleSpeech,
-             .moonshineTiny, .moonshineBase, .senseVoiceSmall, .gigaamV3, .canary180mFlash,
+             .moonshineTiny, .moonshineBase, .senseVoiceSmall, .gigaamV3, .gigaamV4, .canary180mFlash,
              .qwen3Asr06B, .cohereTranscribe, .customEndpoint:
             // Not WhisperKit models — identified by their raw value.
             return size.rawValue

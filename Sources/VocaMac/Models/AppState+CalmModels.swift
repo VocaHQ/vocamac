@@ -22,8 +22,8 @@ enum CalmModelText {
         case .small, .smallCompact: return "Whisper Small"
         case .medium: return "Whisper Medium"
         case .largeV3LatestTurboCompact, .largeV3LatestTurbo, .largeV3Turbo: return "Whisper Large v3 Turbo"
-        case .largeV3LatestCompact, .largeV3Latest: return "Whisper Large v3 Latest"
-        case .largeV3: return "Whisper Large v3"
+        case .largeV3LatestCompact, .largeV3Latest: return "Whisper Large v3 Turbo"
+        case .largeV3, .largeV3Compact: return "Whisper Large v3"
         case .distilLargeV3Compact: return "Distil Whisper Large v3"
         case .distilLargeV3TurboCompact: return "Distil Whisper Large v3 Turbo"
         case .vocaHinglish: return "Voca Hinglish"
@@ -40,6 +40,7 @@ enum CalmModelText {
         case .senseVoiceSmall: return "SenseVoice"
         case .senseVoiceNeuralEngine: return "SenseVoice"
         case .gigaamV3: return "GigaAM v3"
+        case .gigaamV4: return "GigaAM v4"
         case .canary180mFlash: return "Canary 180M"
         case .qwen3Asr06B: return "Qwen3 ASR 0.6B"
         case .cohereTranscribe: return "Cohere Transcribe"
@@ -52,21 +53,28 @@ enum CalmModelText {
     /// only in release builds; a dev build saying “Built in” next to
     /// “Not downloaded” contradicts itself).
     static func variant(_ size: ModelSize, isBundled: Bool = true) -> String? {
+        if size.isLegacy { return "Legacy" }
         switch size {
         case .tiny: return isBundled ? "Built in" : nil
-        case .medium: return "Legacy"
         case .largeV3Latest, .largeV3LatestTurbo: return "Full precision"
         case .largeV3Turbo: return "Original"
-        case .smallCompact: return "Compact"
+        case .smallCompact, .largeV3Compact: return "Compact"
         case .parakeetUltra, .parakeetV3, .parakeetRedux, .nemotronUnified: return "Multilingual"
         case .parakeetV2, .parakeetUnified, .parakeetTdtCtc110m, .moonshineTiny, .moonshineBase,
              .distilLargeV3Compact, .distilLargeV3TurboCompact:
             return "English"
-        case .gigaamV3: return "Russian"
+        case .gigaamV3, .gigaamV4: return "Russian"
         case .senseVoiceNeuralEngine: return "Neural Engine"
         case .vocaHinglish: return "Hindi + English"
         default: return nil
         }
+    }
+
+    /// Why a retired model is still listed (only while selected or on
+    /// disk), naming what replaces it.
+    static func retired(_ size: ModelSize) -> String? {
+        guard size.isLegacy, let replacement = size.replacement else { return nil }
+        return "No longer offered. \(replacement.displayName) replaces it."
     }
 
     /// A download size the way the design writes it: “483 MB”, “2.15 GB”, “1 GB”.

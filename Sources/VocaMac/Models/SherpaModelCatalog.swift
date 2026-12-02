@@ -17,8 +17,10 @@ struct SherpaModelSpec: Sendable {
         case moonshine(encoder: String, mergedDecoder: String)
         /// SenseVoice (single model file)
         case senseVoice(model: String)
-        /// NeMo CTC models such as GigaAM (single model file)
+        /// NeMo CTC models such as GigaAM v3 (single model file)
         case nemoCtc(model: String)
+        /// NeMo transducer models such as GigaAM v4 (encoder + decoder + joiner)
+        case nemoTransducer(encoder: String, decoder: String, joiner: String)
         /// NVIDIA Canary (encoder + decoder, with a fixed language set)
         case canary(encoder: String, decoder: String, supportedLanguages: Set<String>)
         /// Qwen3-ASR (audio frontend + encoder + autoregressive decoder)
@@ -55,12 +57,12 @@ struct SherpaModelSpec: Sendable {
     ///
     /// SenseVoice takes a recognition language, Canary a source language
     /// and Cohere Transcribe a prompt language, all fixed when the recognizer
-    /// is created. Moonshine is English-only and GigaAM Russian-only, so
-    /// neither has anything to rebind.
+    /// is created. Moonshine is English-only and GigaAM takes no language,
+    /// so neither has anything to rebind.
     var bindsLanguageAtLoadTime: Bool {
         switch kind {
         case .senseVoice, .canary, .cohereTranscribe: return true
-        case .moonshine, .nemoCtc, .qwen3Asr: return false
+        case .moonshine, .nemoCtc, .nemoTransducer, .qwen3Asr: return false
         }
     }
 
@@ -69,7 +71,7 @@ struct SherpaModelSpec: Sendable {
     var needsOneLanguage: Bool {
         switch kind {
         case .canary, .cohereTranscribe: return true
-        case .moonshine, .senseVoice, .nemoCtc, .qwen3Asr: return false
+        case .moonshine, .senseVoice, .nemoCtc, .nemoTransducer, .qwen3Asr: return false
         }
     }
 
@@ -85,7 +87,7 @@ struct SherpaModelSpec: Sendable {
         switch kind {
         case .moonshine:  return 8
         case .senseVoice: return 8
-        case .nemoCtc:    return 20
+        case .nemoCtc, .nemoTransducer: return 20
         case .canary, .qwen3Asr, .cohereTranscribe: return 20
         }
     }
@@ -99,7 +101,7 @@ struct SherpaModelSpec: Sendable {
         switch kind {
         case .canary(_, _, let languages), .cohereTranscribe(_, _, let languages):
             return languages
-        case .moonshine, .senseVoice, .nemoCtc, .qwen3Asr:
+        case .moonshine, .senseVoice, .nemoCtc, .nemoTransducer, .qwen3Asr:
             return nil
         }
     }
@@ -112,6 +114,8 @@ struct SherpaModelSpec: Sendable {
             return [tokensFile, model]
         case .canary(let encoder, let decoder, _):
             return [tokensFile, encoder, decoder]
+        case .nemoTransducer(let encoder, let decoder, let joiner):
+            return [tokensFile, encoder, decoder, joiner]
         case .cohereTranscribe(let encoder, let decoder, _):
             // The encoder keeps its weights in a second file next to it.
             return [tokensFile, encoder, encoder + ".data", decoder]
@@ -184,6 +188,17 @@ enum SherpaModelCatalog {
             directory: "sherpa-onnx-nemo-ctc-punct-giga-am-v3-russian-2025-12-16",
             sha256: "20e41e160efa6f2460a7ef6554cdbbb9e8fffb2b92e6bc708e9406bd8b9256ea",
             kind: .nemoCtc(model: "model.int8.onnx")
+        ),
+        // sherpa-onnx publishes v4 only as a punctuating RNN-T (transducer).
+        spec(
+            .gigaamV4,
+            directory: "sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28",
+            sha256: "e4221f872c942dd8b552df3c855eb7a7a01ab11893a0aceae7578bef2b5b2b23",
+            kind: .nemoTransducer(
+                encoder: "encoder.int8.onnx",
+                decoder: "decoder.onnx",
+                joiner: "joiner.onnx"
+            )
         ),
         spec(
             .canary180mFlash,

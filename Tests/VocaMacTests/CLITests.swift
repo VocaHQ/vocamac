@@ -265,6 +265,8 @@ final class CLITests: XCTestCase {
         XCTAssertTrue(selected.downloaded)
         XCTAssertTrue(selected.supported)
         XCTAssertFalse(selected.systemManaged)
+        // Parakeet v2 was retired from the picker but still loads by id.
+        XCTAssertTrue(selected.legacy)
     }
 
     func testListModelsIncludesParakeetUnified() async throws {
@@ -284,6 +286,7 @@ final class CLITests: XCTestCase {
         XCTAssertEqual(unified.engine, "parakeet")
         XCTAssertTrue(unified.selected)
         XCTAssertFalse(unified.systemManaged)
+        XCTAssertFalse(unified.legacy)
     }
 
     // MARK: - Transcription JSON

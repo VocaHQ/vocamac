@@ -26,12 +26,13 @@ final class CalmModelPicksTests: XCTestCase {
         XCTAssertEqual(Set(picks.map(\.model)).count, 3)
     }
 
-    /// Small (Compact) and Parakeet Redux stay selectable by hand, but no
-    /// speaker profile, memory size or priority gets them suggested.
+    /// Small (Compact) and Large v3 (Compact) stay selectable by hand, but no
+    /// speaker profile, memory size or priority gets them suggested. Parakeet
+    /// Redux is retired as well.
     func testModelsExcludedFromSuggestionsAreNeverPicked() {
         let profiles: [[String]] = [["en"], ["de"], ["fr"], ["es"], ["it"], ["en", "de"], ["hi"], ["ja"], ["auto"], []]
         let excluded = ModelSize.excludedFromSuggestions
-        XCTAssertEqual(excluded, [.smallCompact, .parakeetRedux])
+        XCTAssertEqual(excluded, [.smallCompact, .parakeetRedux, .largeV3Compact])
         for languages in profiles {
             for memoryGB in [8, 16, 64, nil] as [Int?] {
                 let eligible = CalmModelPicks.eligibleSpeechModels(
@@ -51,7 +52,8 @@ final class CalmModelPicksTests: XCTestCase {
             }
         }
         XCTAssertTrue(ModelSize.standardCatalog.contains(.smallCompact))
-        XCTAssertTrue(ModelSize.standardCatalog.contains(.parakeetRedux))
+        XCTAssertTrue(ModelSize.standardCatalog.contains(.largeV3Compact))
+        XCTAssertFalse(ModelSize.standardCatalog.contains(.parakeetRedux))
     }
 
     func testRecommendedIsTheFastestModelThatUnderstandsEveryLanguage() {
@@ -259,7 +261,9 @@ final class CalmModelPicksTests: XCTestCase {
     func testNamesDropTheCatalogParentheses() {
         XCTAssertEqual(CalmModelText.name(.parakeetV3), "Parakeet v3")
         XCTAssertEqual(CalmModelText.variant(.parakeetV3), "Multilingual")
-        XCTAssertEqual(CalmModelText.name(.largeV3LatestCompact), "Whisper Large v3 Latest")
+        XCTAssertEqual(CalmModelText.name(.largeV3LatestCompact), "Whisper Large v3 Turbo")
+        XCTAssertEqual(CalmModelText.name(.largeV3Compact), "Whisper Large v3")
+        XCTAssertEqual(CalmModelText.variant(.largeV3Compact), "Compact")
         XCTAssertEqual(CalmModelText.variant(.tiny), "Built in")
         XCTAssertNil(CalmModelText.variant(.tiny, isBundled: false))
         XCTAssertEqual(CalmModelText.variant(.parakeetV3, isBundled: false), "Multilingual")
@@ -281,7 +285,7 @@ final class CalmModelPicksTests: XCTestCase {
         XCTAssertEqual(CalmModelText.meta(.tiny, systemLanguages: nil), "99 languages · Fastest · basic")
         XCTAssertEqual(CalmModelText.meta(.base, systemLanguages: nil), "99 languages · Very fast · fair")
         XCTAssertEqual(CalmModelText.meta(.small, systemLanguages: nil), "99 languages · Fast · accurate")
-        XCTAssertEqual(CalmModelText.meta(.largeV3LatestCompact, systemLanguages: nil), "99 languages · Medium speed · most accurate")
+        XCTAssertEqual(CalmModelText.meta(.largeV3Compact, systemLanguages: nil), "99 languages · Slower · most accurate")
         XCTAssertEqual(CalmModelText.meta(.customEndpoint, systemLanguages: nil), "Whisper-compatible · Depends on your server")
     }
 

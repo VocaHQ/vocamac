@@ -43,7 +43,7 @@ final class ModelLanguageSupportTests: XCTestCase {
         XCTAssertLessThan(ModelSize.tiny.accuracyScore, ModelSize.base.accuracyScore)
         XCTAssertLessThan(ModelSize.base.accuracyScore, ModelSize.small.accuracyScore)
         XCTAssertLessThan(ModelSize.small.accuracyScore, ModelSize.parakeetV3.accuracyScore)
-        XCTAssertLessThan(ModelSize.parakeetV3.accuracyScore, ModelSize.largeV3Latest.accuracyScore)
+        XCTAssertLessThan(ModelSize.parakeetV3.accuracyScore, ModelSize.largeV3Compact.accuracyScore)
         XCTAssertLessThan(ModelSize.parakeetV3.accuracyScore, ModelSize.parakeetUltra.accuracyScore)
         XCTAssertEqual(ModelSize.parakeetV3.speedScore, ModelSize.parakeetUltra.speedScore)
     }
@@ -56,9 +56,9 @@ final class ModelLanguageSupportTests: XCTestCase {
     }
 
     func testLargeSlowModelsRankBelowCompactOnes() {
-        let models = [info(.largeV3), info(.qwen3Asr06B), info(.largeV3LatestCompact)]
+        let models = [info(.largeV3), info(.qwen3Asr06B), info(.largeV3LatestTurboCompact)]
         let forYou = ModelPickerCatalog.models(in: .forYou, from: models, spokenLanguages: ["hi"])
-        XCTAssertEqual(forYou, [.largeV3LatestCompact, .qwen3Asr06B, .largeV3])
+        XCTAssertEqual(forYou, [.qwen3Asr06B, .largeV3LatestTurboCompact, .largeV3])
     }
 
     func testCoverageMatchesModelLanguages() {

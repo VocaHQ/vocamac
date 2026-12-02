@@ -12,12 +12,10 @@ NVIDIA Parakeet TDT models running as CoreML on the Apple Neural Engine (via [Fl
 |-------|------|-------|-----------|
 | **Parakeet Ultra** | ~632 MB | ⚡⚡⚡⚡⚡ | Parakeet v3 post-trained by moondream: more accurate at the same speed, same 25 European languages |
 | **Parakeet v3** | ~483 MB | ⚡⚡⚡⚡⚡ | 25 European languages + Japanese, auto-detected |
-| **Parakeet Redux** | ~220 MB | ⚡⚡⚡⚡ | Parakeet v3 re-trained by moondream with ternary weights: the same 25 European languages in under half the download, but about 3.8 GB of memory once loaded and a slow load. macOS 15 or later. Never suggested ([Smaller downloads](#smaller-downloads)) |
 | **Parakeet Unified** | ~614 MB | ⚡⚡⚡⚡⚡ | English only, NVIDIA's newest Parakeet: punctuation, capitals, and numbers written as digits |
-| **Parakeet v2** | ~464 MB | ⚡⚡⚡⚡⚡ | English only, highest recall |
 | **Parakeet 110M** | ~227 MB | ⚡⚡⚡⚡⚡ | English only, smaller download and faster first load |
 | **Nemotron Unified** | ~626 MB | ⚡⚡⚡⚡⚡ | 25 European languages with punctuation and capitals: NVIDIA's multilingual build of Parakeet Unified ([OpenMDW-1.1](https://github.com/OpenMDW/OpenMDW/blob/main/1.1/LICENSE.OpenMDW-1.1)) |
-| **SenseVoice Neural Engine** | ~240 MB | ⚡⚡⚡⚡⚡ | Chinese, Japanese, Korean, Cantonese, English: the SenseVoice model below, as CoreML on the Neural Engine, up to 30 s in one pass |
+| **SenseVoice Neural Engine** | ~240 MB | ⚡⚡⚡⚡⚡ | Chinese, Japanese, Korean, Cantonese, English: the SenseVoice model, as CoreML on the Neural Engine, up to 30 s in one pass |
 
 Onboarding suggests **Parakeet Unified** for English (110M where Unified doesn't fit), and **Parakeet v3** for Parakeet's other European languages that have no specialist below, including Spanish, German and French (see [Superseded models](#superseded-models)). On a 45-sentence English set spoken by five macOS voices, scored after normalizing how numbers are written, the Parakeet models made these errors:
 
@@ -28,7 +26,7 @@ Onboarding suggests **Parakeet Unified** for English (110M where Unified doesn't
 | Parakeet Ultra | 2.8 % | 0.10 s |
 | Parakeet 110M | 4.7 % | 0.05 s |
 
-Nemotron Unified and SenseVoice Neural Engine are not suggested by onboarding yet: neither has been measured against v3 or the ONNX SenseVoice on recorded speech in their languages. Nemotron takes its language at load (the one you pick, or your only spoken language, or automatic language ID), so changing the language reloads it. FluidInference's model card reports its int8 encoder, which VocaMac uses, a little worse than fp16 on French (8.6 against 6.9 % on five FLEURS clips).
+Onboarding suggests **SenseVoice Neural Engine** for Chinese, Japanese and Korean (see [Retired in December 2026](#retired-in-december-2026)). Nemotron Unified is not suggested yet: it has not been measured against v3 on recorded speech in its languages. Nemotron takes its language at load (the one you pick, or your only spoken language, or automatic language ID), so changing the language reloads it. FluidInference's model card reports its int8 encoder, which VocaMac uses, a little worse than fp16 on French (8.6 against 6.9 % on five FLEURS clips).
 
 ### Transcribe as you speak (Parakeet Unified and Nemotron Unified)
 
@@ -60,13 +58,10 @@ OpenAI Whisper models via WhisperKit's CoreML format. The only engine that suppo
 | **Small** | 487 MB | ~1.5 GB | Great | A sensible default on 8 GB Macs |
 | **Small (Compact)** | 217 MB | ~1 GB | Great | Whisper Small palettized by Argmax: under half the download, same languages and translation. Never suggested ([Smaller downloads](#smaller-downloads)) |
 | **Large v3 Turbo (Compact)** | 646 MB | ~2 GB | Excellent | The best accuracy-per-second trade-off for most people |
-| **Distil Large v3 (Compact)** | 595 MB | ~2 GB | Excellent | Distilled for speed, English-focused |
-| **Distil Large v3 Turbo** | 607 MB | ~2 GB | Excellent | The fastest of the distilled variants |
-| **Large v3 Latest (Compact)** | 627 MB | ~2 GB | Best | Full large-model accuracy, compressed |
-| **Large v3 Latest** | 1.6 GB | ~3.5 GB | Best | Highest accuracy, largest download |
+| **Large v3 (Compact)** | 948 MB | ~2.1 GB | Best | The original Large v3, palettized by Argmax. Translates to English, which Turbo does not. Slower than Turbo (32 decoder layers against 4). Not suggested; pick it by hand |
 | **Voca Hinglish** | 824 MB | ~1.5 GB | Best for Hindi | Hindi speech written in Roman script ([Oriserve's Hindi2Hinglish Apex](https://huggingface.co/Oriserve/Whisper-Hindi2Hinglish-Apex) fine-tune of Large v3 Turbo, 8-bit compressed and [hosted by VocaHQ](https://huggingface.co/VocaHQ/whisperkit-coreml)) |
 
-Sizes are on disk; memory is the app's own estimate for a load from CoreML's cache (`ModelSize.fileSizeBytes` and `ramRequiredGB`). A first load on a new macOS build compiles the model for the Neural Engine and needs more. Medium, Large v3 and the uncompressed Turbo builds are still accepted from older preferences but are no longer listed.
+Sizes are on disk; memory is the app's own estimate for a load from CoreML's cache (`ModelSize.fileSizeBytes` and `ramRequiredGB`). A first load on a new macOS build compiles the model for the Neural Engine and needs more. Medium, the uncompressed Large v3 and Turbo builds, and the builds retired in December 2026 (see [Retired in December 2026](#retired-in-december-2026)) still load for anyone who has them selected but are no longer listed.
 
 Voca Hinglish always decodes as English, which is how it was trained to write romanized Hindi, so it ignores the language setting.
 
@@ -82,8 +77,7 @@ Community models via [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). These
 |-------|------|----------|
 | **Moonshine v2 Tiny** | ~44 MB | Very low-RAM Macs, English |
 | **Moonshine v2 Base** | ~142 MB | Low-RAM Macs, English |
-| **SenseVoice** | ~241 MB | Chinese, Japanese, Korean, Cantonese, English |
-| **GigaAM v3** | ~225 MB | Russian, with punctuation |
+| **GigaAM v4** | ~248 MB | Russian, and English, with punctuation ([MIT](https://github.com/salute-developers/GigaAM)) |
 | **Canary 180M Flash** *(legacy)* | ~207 MB | Kept for anyone who already uses it; no longer listed. Parakeet v3 is faster in Spanish, German and French, and more accurate across the three (French alone was within one error) |
 | **Qwen3 ASR 0.6B** | ~1 GB | Accurate transcription across 30 languages and Chinese dialects |
 | **Cohere Transcribe** | ~2.9 GB | The most accurate model on the set above (1.2 % word error rate, 0.40 s per sentence), in 14 languages: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, Vietnamese. Needs about 4.5 GB of memory and takes about 5 s to load. |
@@ -160,6 +154,49 @@ The load times are the CLI's whole run, including decoding the 100 s clip. The h
 - **Parakeet Redux** is worse than v3 on everything but the download. It was less accurate in English and German (and level in Spanish and French), slower to decode, and slower to load. Its 2-bit encoder is unpacked when it loads, so it needs about five times v3's memory. Its memory estimates are set by hand to 5 GB for later loads (`ModelRAMFit.handSetGB`) and 6 GB for the first load (`ModelRAMFit.handSetFirstLoadGB`), instead of the 0.5 GB its download size implied. It stays selectable but is never suggested.
 
 German number words count against Redux: it wrote "20 Minuten" where the reference says "zwanzig", which the WER's number folding only handles in English. That is 2 of its 9 German errors; the rest are misheard words ("Stück" for "Stock", "Fru grandet" for "Flug landet").
+
+## Retired in December 2026
+
+A review of the catalog on 2026-12-02 hid the models that another entry now covers at the same size or less. Nothing is removed: a retired model keeps loading for anyone who has it selected, its download stays under Settings › Models › On this Mac, where it can still be switched back to, until they remove it, and the CLI still accepts its id (`--list-models` marks it `"legacy": true`). Its row names the model that replaces it.
+
+| Retired | Replaced by | Why |
+|---|---|---|
+| Parakeet v2 | Parakeet Unified | Level on accuracy ([Superseded models](#superseded-models)); Unified adds punctuation, capitals and digits |
+| Parakeet Redux | Parakeet v3 | Less accurate than v3, about 3.8 GB of memory once loaded, and slow to load ([Smaller downloads](#smaller-downloads)) |
+| Distil Large v3 (Compact), Distil Large v3 Turbo | Parakeet Unified (English); Large v3 Turbo (Compact) for Whisper | English-only at the size of the multilingual Turbo build. Not measured in VocaMac |
+| Large v3 Latest (Compact), Large v3 Latest | Large v3 Turbo (Compact) | WhisperKit's `v20240930` builds are OpenAI's Large v3 Turbo checkpoint (released 2024-09-30), as is Large v3 Turbo (Compact); they were labelled "Best" in error. The new **Large v3 (Compact)** is the original Large v3 |
+| SenseVoice (ONNX) | SenseVoice Neural Engine | The same model, measured below |
+| GigaAM v3 | GigaAM v4 | Measured below |
+
+Measured with the accuracy harness ([ACCURACY.md](ACCURACY.md)) on synthetic `say` speech: 8 sentences each in Russian (Milena), Chinese (Tingting) and Japanese (Kyoko). M1 Pro, 16 GB, macOS 27. Chinese and Japanese are scored by character error rate.
+
+| Language | Model | Error rate (errors / units) | Warm decode per clip |
+|---|---|---|---|
+| Russian | GigaAM v3 | 0.0 % WER (0 / 59) | 0.16 s |
+| Russian | GigaAM v4 | 0.0 % WER (0 / 59) | 0.14 s |
+| Chinese | SenseVoice (ONNX) | 2.0 % CER (2 / 100) | 0.43 s |
+| Chinese | SenseVoice Neural Engine | 2.0 % CER (2 / 100) | 0.04 s |
+| Japanese | SenseVoice (ONNX) | 3.1 % CER (4 / 128) | 0.12 s |
+| Japanese | SenseVoice Neural Engine | 2.3 % CER (3 / 128) | 0.05 s |
+
+The new models were also run on the English set (12 sentences in Samantha, Daniel and Eddy, 456 words):
+
+| Model | WER (errors / words) | Warm decode per clip |
+|---|---|---|
+| GigaAM v4 | 0.2 % (1 / 456) | 0.17 s |
+| Whisper Large v3 Turbo (Compact) | 0.2 % (1 / 456) | 0.89 s |
+| Whisper Large v3 (Compact) | 0.0 % (0 / 456) | 2.50 s |
+
+Whisper Large v3 (Compact) needed 1.78 GB once loaded (0.34 GB in the app plus 1.43 GB wired) and 5 s to load from CoreML's cache; its first load compiled for 76 s. Both are within the app's palettized-Whisper estimates (2.1 GB loaded, 3.5 GB first load), so no hand-set value was needed. It is nearly three times slower than Turbo, so it is offered but never suggested.
+
+Both SenseVoice builds made the same Chinese errors (的 for 得, and 7 for 七, which the scorer does not fold). GigaAM v4 was trained on Russian and English together; the Russian set is too easy to separate the two versions, so the switch rests on equal accuracy here, faster decoding, English support and Sber's reported gains ([GigaAM](https://github.com/salute-developers/GigaAM)).
+
+### Looked at and not added
+
+- **Phonon-2.5** (Fermion Research's 3-bit re-training of Parakeet v3, supported by FluidAudio): on 36 English and 16 German clips it made 4 and 1 errors against v3's 0 and 0, decoded about a third slower, and needed about 4.1 GB at peak on a 150 s clip (1.17 GB in the app plus 2.96 GB wired, `scripts/measure-model-ram.sh --warm`) against v3's 0.53 GB. Its 3-bit encoder runs on the GPU and is unpacked when it loads, as Redux's was.
+- **Fluid Speech Pro** (FluidVoice Labs, built on Parakeet Ultra, CC BY 4.0): reported first on the Open ASR Leaderboard's English average in late November 2026, but upstream FluidAudio (0.18.5) cannot load it. Its Core ML export names its joint `JointDecision` rather than v3's `JointDecisionv3`, and the model card points at a fork. Revisit when FluidAudio supports it.
+- **Parakeet TDT Japanese**: FluidAudio supports it, but SenseVoice Neural Engine already covers Japanese well on the set above.
+- **Qwen3-ASR 1.7B, Moonshine v2 non-English builds**: Qwen3-ASR 1.7B has no sherpa-onnx release export, and [Moonshine's README](https://github.com/moonshine-ai/moonshine) keeps its non-English offline models under the non-commercial Moonshine Community License.
 
 ## Custom Endpoint (optional, remote)
 

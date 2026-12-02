@@ -529,13 +529,15 @@ final class MockModelManager: ModelManaging {
             return "openai_whisper-large-v3"
         case .largeV3Turbo:
             return "openai_whisper-large-v3_turbo"
+        case .largeV3Compact:
+            return "openai_whisper-large-v3_947MB"
         case .medium:
             return "openai_whisper-medium"
         case .vocaHinglish:
             return "vocahq_voca-hinglish_820MB"
-        case .parakeetUltra, .parakeetV3, .parakeetRedux, .parakeetV2, .parakeetUnified, .parakeetTdtCtc110m,
-             .nemotronUnified, .senseVoiceNeuralEngine, .appleSpeech,
-             .moonshineTiny, .moonshineBase, .senseVoiceSmall, .gigaamV3, .canary180mFlash,
+        case .parakeetUltra, .parakeetV3, .parakeetRedux, .parakeetV2, .parakeetUnified,
+             .parakeetTdtCtc110m, .nemotronUnified, .senseVoiceNeuralEngine, .appleSpeech,
+             .moonshineTiny, .moonshineBase, .senseVoiceSmall, .gigaamV3, .gigaamV4, .canary180mFlash,
              .qwen3Asr06B, .cohereTranscribe, .customEndpoint:
             return size.rawValue
         }

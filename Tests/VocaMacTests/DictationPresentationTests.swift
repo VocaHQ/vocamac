@@ -199,16 +199,16 @@ final class DictationPresentationTests: XCTestCase {
     }
 
     func testOnboardingLoadsTheShownModelUnderAnotherPreference() async {
-        // Highest accuracy shows Parakeet v2 where balance would show the
-        // 110M. The post-download check used the balanced pick and returned
-        // with the shown model downloaded but never loaded.
-        state.availableModels = [.tiny, .parakeetTdtCtc110m, .parakeetV2].map { model($0, downloaded: $0 == .tiny) }
+        // Highest accuracy shows Cohere Transcribe where balance would show
+        // the 110M. The post-download check used the balanced pick and
+        // returned with the shown model downloaded but never loaded.
+        state.availableModels = [.tiny, .parakeetTdtCtc110m, .cohereTranscribe].map { model($0, downloaded: $0 == .tiny) }
         state.setOnboardingSpokenLanguages(["en"])
         state.modelRecommendationPriority = .accuracy
-        XCTAssertEqual(state.speechModelRecommendation?.model, .parakeetV2)
+        XCTAssertEqual(state.speechModelRecommendation?.model, .cohereTranscribe)
         await state.prepareOnboardingRecommendedModel()
-        XCTAssertEqual(mocks.modelManager.downloadRequests, [.parakeetV2])
-        XCTAssertEqual(state.currentModel?.size, .parakeetV2)
+        XCTAssertEqual(mocks.modelManager.downloadRequests, [.cohereTranscribe])
+        XCTAssertEqual(state.currentModel?.size, .cohereTranscribe)
     }
 
     func testOnboardingLanguagesSetTheRecognitionLanguage() {

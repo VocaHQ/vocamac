@@ -195,7 +195,7 @@ extension ModelSize {
     var creator: ModelCreator {
         switch self {
         case .tiny, .base, .small, .smallCompact, .medium,
-             .largeV3, .largeV3Turbo,
+             .largeV3, .largeV3Turbo, .largeV3Compact,
              .largeV3Latest, .largeV3LatestTurbo,
              .largeV3LatestCompact, .largeV3LatestTurboCompact:
             return .openAI
@@ -215,7 +215,7 @@ extension ModelSize {
             return .qwen
         case .cohereTranscribe:
             return .cohere
-        case .gigaamV3:
+        case .gigaamV3, .gigaamV4:
             return .sber
         case .vocaHinglish:
             return .oriserve

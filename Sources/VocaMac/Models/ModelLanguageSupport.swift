@@ -43,7 +43,7 @@ extension ModelSize {
     var languageCoverage: ModelLanguageCoverage {
         switch self {
         case .tiny, .base, .small, .smallCompact, .medium,
-             .largeV3, .largeV3Turbo, .largeV3Latest, .largeV3LatestTurbo,
+             .largeV3, .largeV3Turbo, .largeV3Compact, .largeV3Latest, .largeV3LatestTurbo,
              .largeV3LatestCompact, .largeV3LatestTurboCompact:
             return .broad
         // Distil-Whisper was distilled on English speech only.
@@ -64,6 +64,9 @@ extension ModelSize {
             return .only(["zh", "yue", "en", "ja", "ko"])
         case .gigaamV3:
             return .only(["ru"])
+        // GigaAM v4 was trained on Russian and English together.
+        case .gigaamV4:
+            return .only(["ru", "en"])
         case .canary180mFlash:
             if case .canary(_, _, let languages)? = SherpaModelCatalog.spec(for: self)?.kind {
                 return .only(languages)
@@ -89,7 +92,7 @@ extension ModelSize {
     /// answers in the spoken language, and Distil-Whisper is English-only.
     var translatesToEnglish: Bool {
         switch self {
-        case .tiny, .base, .small, .smallCompact, .medium, .largeV3:
+        case .tiny, .base, .small, .smallCompact, .medium, .largeV3, .largeV3Compact:
             return true
         default:
             return false
@@ -140,28 +143,30 @@ extension ModelSize {
         case .small:                     return "Balanced accuracy and speed across Whisper's languages."
         case .smallCompact:              return "Whisper Small compressed to under half the download."
         case .largeV3LatestTurboCompact: return "Close to Whisper's best accuracy at a fraction of the size."
-        case .distilLargeV3Compact:      return "English-only Whisper, distilled to run faster."
-        case .distilLargeV3TurboCompact: return "English-only Whisper, distilled and tuned for speed."
-        case .largeV3LatestCompact:      return "Whisper's best accuracy, compressed to about 600 MB."
-        case .largeV3Latest:             return "Whisper's best accuracy at full precision. Large and slower."
+        case .distilLargeV3Compact:      return "No longer offered. For English, Parakeet Unified is faster and more accurate."
+        case .distilLargeV3TurboCompact: return "No longer offered. For English, Parakeet Unified is faster and more accurate."
+        case .largeV3LatestCompact:      return "No longer offered: an older build of Large v3 Turbo (Compact)."
+        case .largeV3Latest:             return "No longer offered: Large v3 Turbo at full precision, for the same accuracy as the Compact build."
         case .largeV3LatestTurbo:        return "Whisper Turbo at full precision."
         case .largeV3:                   return "The original Whisper Large v3. Large and slow."
         case .largeV3Turbo:              return "Whisper Large v3 Turbo."
+        case .largeV3Compact:            return "The original Whisper Large v3, compressed to under 1 GB. Translates to English. Slower than Turbo."
         case .medium:                    return "Kept for older settings."
         case .vocaHinglish:              return "Hindi and English, both written in Roman script (Hinglish)."
         case .parakeetUltra:             return "Parakeet v3, post-trained to be more accurate at the same speed. 25 European languages."
         case .parakeetV3:                return "Very fast on the Neural Engine, with 25 European languages."
-        case .parakeetRedux:             return "Parakeet v3's 25 European languages in under half the download. macOS 15 or later."
-        case .parakeetV2:                return "Very fast on the Neural Engine, with top English accuracy."
+        case .parakeetRedux:             return "No longer offered: it needs about 4 GB of memory and loads slowly. Parakeet v3 is more accurate."
+        case .parakeetV2:                return "No longer offered. Parakeet Unified is as accurate and adds punctuation and digits."
         case .parakeetUnified:           return "NVIDIA's newest English Parakeet, with punctuation, capitals, and numbers written as digits."
         case .parakeetTdtCtc110m:        return "A compact English model with low memory use."
         case .nemotronUnified:           return "NVIDIA's multilingual Unified model: 25 European languages with punctuation and capitals."
         case .appleSpeech:               return "Built into macOS. Nothing to download in VocaMac."
         case .moonshineTiny:             return "A tiny English model for Macs short on memory."
         case .moonshineBase:             return "A small English model, more accurate than Moonshine Tiny."
-        case .senseVoiceSmall:           return "Chinese, Cantonese, English, Japanese, and Korean."
+        case .senseVoiceSmall:           return "No longer offered. SenseVoice Neural Engine runs the same model faster."
         case .senseVoiceNeuralEngine:    return "SenseVoice on the Neural Engine: faster, and up to 30 s in one pass."
-        case .gigaamV3:                  return "A Russian specialist that adds punctuation."
+        case .gigaamV3:                  return "No longer offered. GigaAM v4 replaces it."
+        case .gigaamV4:                  return "A Russian specialist that also understands English, with punctuation."
         case .canary180mFlash:           return "Kept for older settings. Parakeet v3 is faster in Spanish, German and French, and more accurate across the three."
         case .qwen3Asr06B:               return "30 languages, including Hindi, Arabic, and Thai."
         case .cohereTranscribe:          return "14 languages, one at a time, and the most accurate model in VocaMac's tests. Large, and runs on the CPU."

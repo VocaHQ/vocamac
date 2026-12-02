@@ -184,7 +184,7 @@ final class ModelSizeTests: XCTestCase {
     }
 
     func testAllCasesCount() {
-        XCTAssertEqual(ModelSize.allCases.count, 31)
+        XCTAssertEqual(ModelSize.allCases.count, 33)
     }
 
     func testRawValues() {
@@ -236,17 +236,62 @@ final class ModelSizeTests: XCTestCase {
     func testStandardCatalogIncludesNewEngines() {
         XCTAssertEqual(ModelSize.standardCatalog.first, .parakeetUltra)
         XCTAssertTrue(ModelSize.standardCatalog.contains(.parakeetV3))
-        XCTAssertTrue(ModelSize.standardCatalog.contains(.parakeetRedux))
         XCTAssertTrue(ModelSize.standardCatalog.contains(.smallCompact))
-        XCTAssertTrue(ModelSize.standardCatalog.contains(.parakeetV2))
+        XCTAssertTrue(ModelSize.standardCatalog.contains(.largeV3Compact))
         XCTAssertTrue(ModelSize.standardCatalog.contains(.parakeetUnified))
         XCTAssertTrue(ModelSize.standardCatalog.contains(.parakeetTdtCtc110m))
         XCTAssertTrue(ModelSize.standardCatalog.contains(.appleSpeech))
         XCTAssertTrue(ModelSize.standardCatalog.contains(.moonshineTiny))
-        XCTAssertTrue(ModelSize.standardCatalog.contains(.senseVoiceSmall))
-        XCTAssertTrue(ModelSize.standardCatalog.contains(.gigaamV3))
+        XCTAssertTrue(ModelSize.standardCatalog.contains(.senseVoiceNeuralEngine))
+        XCTAssertTrue(ModelSize.standardCatalog.contains(.gigaamV4))
         XCTAssertTrue(ModelSize.standardCatalog.contains(.qwen3Asr06B))
         XCTAssertTrue(ModelSize.standardCatalog.contains(.vocaHinglish))
+    }
+
+    /// The December 2026 review hid models another entry covers. Each keeps
+    /// its raw value, engine and download, names its replacement, and the
+    /// replacement is itself offered.
+    func testRetiredModelsStayLoadableAndNameAnOfferedReplacement() {
+        let retired: [ModelSize] = [
+            .parakeetV2, .parakeetRedux, .distilLargeV3Compact, .distilLargeV3TurboCompact,
+            .largeV3LatestCompact, .largeV3Latest, .senseVoiceSmall, .gigaamV3,
+        ]
+        for size in retired {
+            XCTAssertTrue(size.isLegacy, size.rawValue)
+            XCTAssertFalse(size.isSuggestible, size.rawValue)
+            XCTAssertFalse(ModelSize.standardCatalog.contains(size), size.rawValue)
+            XCTAssertEqual(ModelSize(rawValue: size.rawValue), size)
+            let replacement = try? XCTUnwrap(size.replacement, size.rawValue)
+            XCTAssertTrue(replacement.map(ModelSize.standardCatalog.contains) ?? false, size.rawValue)
+        }
+        XCTAssertNotNil(SherpaModelCatalog.spec(for: .senseVoiceSmall))
+        XCTAssertNotNil(SherpaModelCatalog.spec(for: .gigaamV3))
+        XCTAssertEqual(ParakeetService.modelVersion(for: .parakeetV2), .v2)
+        XCTAssertEqual(ParakeetService.modelVersion(for: .parakeetRedux), .redux)
+    }
+
+    func testRetiredRowsSayWhatReplacesThem() {
+        XCTAssertEqual(CalmModelText.variant(.parakeetV2), "Legacy")
+        XCTAssertEqual(CalmModelText.retired(.parakeetV2), "No longer offered. Parakeet Unified (English) replaces it.")
+        XCTAssertEqual(CalmModelText.retired(.senseVoiceSmall), "No longer offered. SenseVoice Neural Engine (Chinese +4) replaces it.")
+        XCTAssertEqual(CalmModelText.variant(.senseVoiceNeuralEngine), "Neural Engine")
+        XCTAssertNil(CalmModelText.retired(.parakeetUnified))
+    }
+
+    func testNewModelsAreWired() {
+        XCTAssertEqual(ModelSize(rawValue: "large-v3_947MB"), .largeV3Compact)
+        XCTAssertEqual(ModelSize.largeV3Compact.engine, .whisperKit)
+        XCTAssertTrue(ModelSize.largeV3Compact.translatesToEnglish)
+        XCTAssertTrue(ModelSize.largeV3Compact.hasPalettizedWeights)
+        XCTAssertEqual(WhisperService.modelSize(fromName: "openai_whisper-large-v3_947MB"), .largeV3Compact)
+
+        XCTAssertEqual(ModelSize(rawValue: "gigaam-v4-ru-en"), .gigaamV4)
+        XCTAssertEqual(ModelSize.gigaamV4.engine, .sherpaOnnx)
+        XCTAssertEqual(ModelSize.gigaamV4.languageCoverage, .only(["ru", "en"]))
+        let spec = try? XCTUnwrap(SherpaModelCatalog.spec(for: .gigaamV4))
+        XCTAssertEqual(spec?.requiredFiles, ["tokens.txt", "encoder.int8.onnx", "decoder.onnx", "joiner.onnx"])
+        XCTAssertEqual(spec?.bindsLanguageAtLoadTime, false)
+        XCTAssertEqual(spec?.needsOneLanguage, false)
     }
 
     func testOnlyHinglishPinsItsDecoderLanguage() {
@@ -276,12 +321,13 @@ final class ModelSizeTests: XCTestCase {
         XCTAssertEqual(ModelSize.moonshineBase.engine, .sherpaOnnx)
         XCTAssertEqual(ModelSize.senseVoiceSmall.engine, .sherpaOnnx)
         XCTAssertEqual(ModelSize.gigaamV3.engine, .sherpaOnnx)
+        XCTAssertEqual(ModelSize.gigaamV4.engine, .sherpaOnnx)
         XCTAssertEqual(ModelSize.canary180mFlash.engine, .sherpaOnnx)
         XCTAssertEqual(ModelSize.qwen3Asr06B.engine, .sherpaOnnx)
 
         // Everything else is a WhisperKit model.
         let whisperCases = ModelSize.allCases.filter { $0.engine == .whisperKit }
-        XCTAssertEqual(whisperCases.count, 14)
+        XCTAssertEqual(whisperCases.count, 15)
     }
 
     func testParakeetModelVersionMapping() {

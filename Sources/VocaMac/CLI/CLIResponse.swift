@@ -71,6 +71,8 @@ struct CLIModelResponse: Codable, Equatable {
     let downloaded: Bool
     let supported: Bool
     let systemManaged: Bool
+    /// No longer offered in the app's picker; still loads when asked for.
+    let legacy: Bool
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -80,6 +82,7 @@ struct CLIModelResponse: Codable, Equatable {
         case downloaded
         case supported
         case systemManaged = "system_managed"
+        case legacy
     }
 }
 

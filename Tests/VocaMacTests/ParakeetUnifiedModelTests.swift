@@ -44,7 +44,7 @@ final class ParakeetUnifiedModelTests: XCTestCase {
     func testListedInThePickerWithTheOtherParakeetModels() throws {
         let catalog = ModelSize.standardCatalog
         let index = try XCTUnwrap(catalog.firstIndex(of: .parakeetUnified))
-        XCTAssertEqual(catalog[index + 1], .parakeetV2)
+        XCTAssertEqual(catalog[index + 1], .nemotronUnified)
         XCTAssertEqual(catalog.first, .parakeetUltra, "Ultra stays first")
     }
 

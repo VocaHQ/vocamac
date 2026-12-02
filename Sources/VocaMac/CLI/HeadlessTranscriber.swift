@@ -177,7 +177,8 @@ final class HeadlessTranscriber: @unchecked Sendable {
                 selected: model == selectedModel,
                 downloaded: model.isSystemManaged || modelManager.isModelDownloaded(model),
                 supported: modelManager.isModelSupported(model),
-                systemManaged: model.isSystemManaged
+                systemManaged: model.isSystemManaged,
+                legacy: model.isLegacy
             )
         }
         return CLIModelListResponse(models: entries)

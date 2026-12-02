@@ -1164,6 +1164,7 @@ final class WhisperService: @unchecked Sendable {
         if lowered.contains("distil") && lowered.contains("turbo") { return .distilLargeV3TurboCompact }
         if lowered.contains("distil") { return .distilLargeV3Compact }
         if lowered.contains("large") && lowered.contains("turbo") { return .largeV3Turbo }
+        if lowered.contains("large") && lowered.contains("947mb") { return .largeV3Compact }
         if lowered.contains("large") { return .largeV3 }
         if lowered.contains("medium") { return .medium }
         if lowered.contains("small") && lowered.contains("216mb") { return .smallCompact }

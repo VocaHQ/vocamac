@@ -348,7 +348,9 @@ extension AppState {
     /// WhisperKit's list extends the catalog; otherwise a model left out of
     /// it on purpose (Canary 180M Flash) would come straight back. Retired
     /// WhisperKit builds (`ModelSize.retired`) are skipped for the same
-    /// reason. A legacy model still appears while it is the selected one.
+    /// reason. A legacy model still appears while it is the selected one,
+    /// and while it is downloaded, so it can be switched back to from On
+    /// this Mac; suggestions skip it either way (`isSuggestible`).
     private func modelCatalog() -> [ModelSize] {
         var catalog = ModelSize.standardCatalog.filter { $0.isAvailableOnThisSystem }
 
@@ -358,6 +360,12 @@ extension AppState {
             if !catalog.contains(size) {
                 catalog.append(size)
             }
+        }
+
+        for size in ModelSize.allCases
+        where size.isLegacy && size.isAvailableOnThisSystem && !catalog.contains(size)
+            && modelManager.isModelDownloaded(size) {
+            catalog.append(size)
         }
 
         if let selected = ModelSize(rawValue: selectedModelSize),

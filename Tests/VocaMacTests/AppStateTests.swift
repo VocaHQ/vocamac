@@ -409,6 +409,22 @@ final class AppStateModelLoadingTests: XCTestCase {
         )
     }
 
+    /// A retired model someone downloaded stays listed, so its On this Mac
+    /// row can switch back to it, but it is never suggested.
+    @MainActor
+    func testDownloadedRetiredModelStaysUsable() {
+        TestDefaults.store.set(ModelSize.parakeetUnified.rawValue, forKey: "vocamac.selectedModelSize")
+        let modelManager = MockModelManager()
+        modelManager.downloadedModels = [.parakeetUnified, .parakeetV2]
+        let (appState, _) = AppState.makeTestState(modelManager: modelManager)
+
+        let retired = appState.availableModels.first { $0.size == .parakeetV2 }
+        XCTAssertEqual(retired?.isDownloaded, true)
+        XCTAssertEqual(CalmModelPicks.speechStep(for: .parakeetV2, models: appState.availableModels), .start(cancelling: nil))
+        XCTAssertFalse(ModelSize.parakeetV2.isSuggestible)
+        XCTAssertNil(appState.availableModels.first { $0.size == .parakeetRedux }, "not downloaded, not selected")
+    }
+
     @MainActor
     func testFailedModelSwitchShowsErrorAndRestoresPreviousModel() async {
         TestDefaults.store.set(ModelSize.small.rawValue, forKey: "vocamac.selectedModelSize")

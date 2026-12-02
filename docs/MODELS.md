@@ -157,7 +157,7 @@ German number words count against Redux: it wrote "20 Minuten" where the referen
 
 ## Retired in December 2026
 
-A review of the catalog on 2026-12-02 hid the models that another entry now covers at the same size or less. Nothing is removed: a retired model keeps loading for anyone who has it selected, its download stays under Settings › Models › On this Mac until they remove it, and the CLI still accepts its id (`--list-models` marks it `"legacy": true`). Its row names the model that replaces it.
+A review of the catalog on 2026-12-02 hid the models that another entry now covers at the same size or less. Nothing is removed: a retired model keeps loading for anyone who has it selected, its download stays under Settings › Models › On this Mac, where it can still be switched back to, until they remove it, and the CLI still accepts its id (`--list-models` marks it `"legacy": true`). Its row names the model that replaces it.
 
 | Retired | Replaced by | Why |
 |---|---|---|

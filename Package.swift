@@ -40,7 +40,7 @@ let package = Package(
         // (k2-fsa/sherpa-onnx#3919).
         .package(
             url: "https://github.com/k2-fsa/sherpa-onnx",
-            exact: "2.0.3"
+            exact: "2.0.4"
         ),
         // LLM.swift — llama.cpp GGUF runtime for optional on-device transcript cleanup.
         // Pin the exact release: the package is pre-1.0 in spirit (it re-vendors

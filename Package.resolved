@@ -41,8 +41,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/k2-fsa/sherpa-onnx",
       "state" : {
-        "revision" : "38016c6e0622e90bf417c35e8b47e0eb805af417",
-        "version" : "2.0.3"
+        "revision" : "4d40f91e0ddedf4bc7937aee5a2ca5862785a745",
+        "version" : "2.0.4"
       }
     },
     {

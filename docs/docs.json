@@ -1,0 +1,75 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "VocaMac",
+  "description": "Native voice typing for macOS. Hold a hotkey, speak, and text appears at your cursor, transcribed on your own Mac. Free and open source.",
+  "colors": {
+    "primary": "#0f6b57",
+    "light": "#74d3b1",
+    "dark": "#0b493d"
+  },
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg",
+    "href": "https://vocamac.com"
+  },
+  "favicon": "/favicon.png",
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get started",
+        "pages": ["INSTALL", "HOMEBREW", "TROUBLESHOOTING"]
+      },
+      {
+        "group": "Using VocaMac",
+        "pages": ["MODELS", "CLI"]
+      },
+      {
+        "group": "Measuring quality",
+        "pages": ["ACCURACY", "CLEANUP_EVALUATION", "PERFORMANCE"]
+      },
+      {
+        "group": "Contributing",
+        "pages": [
+          "ARCHITECTURE",
+          "DATA_MODEL",
+          "APP_STORE",
+          "RELEASE",
+          "VOCAHQ_PARITY"
+        ]
+      }
+    ]
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "Website",
+        "href": "https://vocamac.com"
+      },
+      {
+        "label": "Releases",
+        "href": "https://github.com/VocaHQ/vocamac/releases"
+      }
+    ],
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/VocaHQ/vocamac"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/VocaHQ/vocamac",
+      "x": "https://x.com/vocahq",
+      "website": "https://vocamac.com"
+    }
+  },
+  "contextual": {
+    "options": ["copy", "view", "chatgpt", "claude"]
+  },
+  "search": {
+    "prompt": "Search VocaMac docs"
+  },
+  "metadata": {
+    "timestamp": true
+  }
+}

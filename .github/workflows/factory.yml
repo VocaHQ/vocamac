@@ -70,9 +70,10 @@ jobs:
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
-          ECOSYSTEM: ${{ steps.meta.outputs.dependency-ecosystem || steps.meta.outputs.dependency-group || '' }}
+          ECOSYSTEM: ${{ steps.meta.outputs.dependency-ecosystem || '' }}
           UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
           DEPENDENCIES: ${{ steps.meta.outputs.dependency-names }}
+          UPDATED_DEPENDENCIES: ${{ steps.meta.outputs.updated-dependencies }}
         run: |
           set -euo pipefail
           # --paginate emits one JSON array per page; slurp and merge them so
@@ -80,9 +81,19 @@ jobs:
           gh api "repos/${REPO}/pulls/${PR_NUMBER}/files" --paginate \
             --jq '[.[] | {filename, status}]' | jq -s 'add' > files.json
           mode="$(grep -E '^mode:' .github/automation-policy.yml | awk '{print $2}')"
+          # For grouped updates fetch-metadata leaves dependency-ecosystem
+          # empty (dependency-group carries the group name instead), so
+          # derive the real ecosystem(s) from updated-dependencies, which
+          # has one entry per dependency. Multiple ecosystems join with ","
+          # and classify as yellow (not green-listed) by construction.
+          ecosystems="$ECOSYSTEM"
+          if [ -n "$UPDATED_DEPENDENCIES" ]; then
+            ecosystems="$(printf '%s' "$UPDATED_DEPENDENCIES" \
+              | jq -r '[.[]["dependency-ecosystem"]] | unique | join(",")')"
+          fi
           jq -n \
             --arg author "$AUTHOR" \
-            --arg ecosystem "$ECOSYSTEM" \
+            --arg ecosystem "$ecosystems" \
             --arg update_type "$UPDATE_TYPE" \
             --arg mode "$mode" \
             --arg deps "$DEPENDENCIES" \

@@ -5,19 +5,19 @@
 # ruleset pairs with it (code-owner review + required checks on main).
 
 # Factory machinery: policy, classifier, workflow, and this file.
-.github/automation-policy.yml        @jatinkrmalik
-.github/workflows/factory.yml        @jatinkrmalik
-.github/workflows/factory-post.yml   @jatinkrmalik
-.github/scripts/factory-classify.py  @jatinkrmalik
-.github/CODEOWNERS                   @jatinkrmalik
+.github/automation-policy.yml        @jatinkrmalik @Mr-Sunglasses
+.github/workflows/factory.yml        @jatinkrmalik @Mr-Sunglasses
+.github/workflows/factory-post.yml   @jatinkrmalik @Mr-Sunglasses
+.github/scripts/factory-classify.py  @jatinkrmalik @Mr-Sunglasses
+.github/CODEOWNERS                   @jatinkrmalik @Mr-Sunglasses
 
 # CI/CD and dependency intake.
-.github/workflows/**                 @jatinkrmalik
-.github/dependabot.yml               @jatinkrmalik
-.github/zizmor.yml                   @jatinkrmalik
+.github/workflows/**                 @jatinkrmalik @Mr-Sunglasses
+.github/dependabot.yml               @jatinkrmalik @Mr-Sunglasses
+.github/zizmor.yml                   @jatinkrmalik @Mr-Sunglasses
 
 # Signing / entitlements / release surface.
-Package.swift                        @jatinkrmalik
-VocaMac.entitlements                 @jatinkrmalik
-VocaMac-AppStore.entitlements        @jatinkrmalik
-scripts/**                           @jatinkrmalik
+Package.swift                        @jatinkrmalik @Mr-Sunglasses
+VocaMac.entitlements                 @jatinkrmalik @Mr-Sunglasses
+VocaMac-AppStore.entitlements        @jatinkrmalik @Mr-Sunglasses
+scripts/**                           @jatinkrmalik @Mr-Sunglasses

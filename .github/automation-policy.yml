@@ -8,9 +8,12 @@
 # Modes:
 #   dry-run   Classifier labels/comments Dependabot PRs with a lane decision
 #             and merges nothing. The factory starts here.
-#   assisted  Green-lane PRs still need a maintainer approval; on approval the
-#             factory enables GitHub auto-merge so the merge queue merges them
-#             once every required check is green.
+#   assisted  Green/yellow-lane PRs still need an approver approval (either
+#             approver below suffices); on approval the factory-assisted
+#             workflow re-classifies from trusted base code and enqueues the
+#             PR into the merge queue once every required check is green.
+#             The enabler exists, but the mode only flips to assisted after
+#             the queue path has been proven live on a real PR.
 #   auto      Green-lane PRs merge without a human approval, via a dedicated
 #             factory bot identity. Not enabled until dry-run/assisted soak
 #             data shows a month with no false-green decisions or reverts.
@@ -23,6 +26,13 @@ mode: dry-run
 # ignored by the factory and always get normal human review (plus Greptile).
 trusted_authors:
   - "dependabot[bot]"
+
+# Logins whose approval arms assisted mode. Either approver alone is enough
+# (the branch ruleset requires one approval, not both). Bot approvals, and
+# approvals from anyone else, never trigger the factory enabler.
+approvers:
+  - "jatinkrmalik"
+  - "Mr-Sunglasses"
 
 # Dependency releases must age before Dependabot even proposes them
 # (cooldown in dependabot.yml). The classifier does not re-check age; the

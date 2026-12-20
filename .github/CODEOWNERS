@@ -8,6 +8,7 @@
 .github/automation-policy.yml        @jatinkrmalik @Mr-Sunglasses
 .github/workflows/factory.yml        @jatinkrmalik @Mr-Sunglasses
 .github/workflows/factory-post.yml   @jatinkrmalik @Mr-Sunglasses
+.github/workflows/factory-assist.yml @jatinkrmalik @Mr-Sunglasses
 .github/scripts/factory-classify.py  @jatinkrmalik @Mr-Sunglasses
 .github/CODEOWNERS                   @jatinkrmalik @Mr-Sunglasses
 

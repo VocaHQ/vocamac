@@ -1,0 +1,135 @@
+name: Software Factory Assist
+
+# Assisted mode enabler for the software factory. Policy:
+# .github/automation-policy.yml. Classifier: .github/scripts/factory-classify.py.
+#
+# Flow: a code-owner approver (either approver in the policy suffices) approves
+# a Dependabot PR -> this workflow re-classifies the PR from trusted base code
+# -> if the lane is green or yellow and every required check is green on the
+# approved head, it enqueues the PR into the merge queue. The queue, not this
+# workflow, performs the merge. Red-lane PRs are never enqueued here.
+#
+# This job is a no-op while the policy mode is `dry-run`. The mode only flips
+# to `assisted` after the queue path has been proven live (see policy header).
+#
+# Security shape:
+# - Runs on pull_request_review (workflow file and classifier come from the
+#   default branch / PR base SHA, never PR-head code).
+# - Job is skipped unless the PR author is the trusted Dependabot bot and the
+#   review is an approval by a policy approver on the current head SHA.
+# - Enqueue uses the GraphQL enqueuePullRequest mutation with no merge method:
+#   the queue owns the merge strategy. Naming a method via auto-merge stalls
+#   queue adoption, which is why this workflow never calls gh pr merge --auto.
+# - Top-level permissions are empty; the job grants only what it needs.
+# - Event/metadata values pass into scripts through env:, never inline.
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+jobs:
+  assist:
+    name: Factory Assisted Merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: >-
+      github.event.review.state == 'approved' &&
+      github.event.pull_request.user.login == 'dependabot[bot]'
+    concurrency:
+      group: factory-assist-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Dependabot metadata
+        id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Checkout trusted classifier (PR base)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Classify and enqueue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NODE_ID: ${{ github.event.pull_request.node_id }}
+          REVIEWER: ${{ github.event.review.user.login }}
+          REVIEW_COMMIT: ${{ github.event.review.commit_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem || '' }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          DEPENDENCIES: ${{ steps.meta.outputs.dependency-names }}
+        run: |
+          set -euo pipefail
+          mode="$(grep -E '^mode:' .github/automation-policy.yml | awk '{print $2}')"
+          if [ "$mode" != "assisted" ]; then
+            echo "Factory mode is '$mode', not 'assisted'. Approval recorded; enqueuing nothing."
+            echo "Factory assist skipped: policy mode is $mode." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 .github/scripts/factory-classify.py \
+            --policy .github/automation-policy.yml --list-approvers > approvers.txt
+          if ! grep -Fxq "$REVIEWER" approvers.txt; then
+            echo "Reviewer $REVIEWER is not a policy approver. Skipping."
+            echo "Factory assist skipped: $REVIEWER is not a policy approver." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$REVIEW_COMMIT" != "$HEAD_SHA" ]; then
+            echo "Approval is not on the current head ($HEAD_SHA). Skipping."
+            echo "Factory assist skipped: approval is stale (not on current head)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh api "repos/${REPO}/pulls/${PR_NUMBER}/files" --paginate \
+            --jq '[.[] | {filename, status}]' | jq -s 'add' > files.json
+          jq -n \
+            --arg author "dependabot[bot]" \
+            --arg ecosystem "$ECOSYSTEM" \
+            --arg update_type "$UPDATE_TYPE" \
+            --arg mode "$mode" \
+            --arg deps "$DEPENDENCIES" \
+            --argjson files "$(cat files.json)" \
+            '{author: $author, ecosystem: $ecosystem, update_type: $update_type,
+              mode: $mode,
+              dependencies: ($deps | split(",") | map(select(length > 0))),
+              files: $files}' > pr.json
+          python3 .github/scripts/factory-classify.py \
+            --input pr.json --policy .github/automation-policy.yml \
+            --markdown-out decision.md | tee result.json
+          cat decision.md >> "$GITHUB_STEP_SUMMARY"
+          lane="$(jq -r .lane result.json)"
+          case "$lane" in
+            green|yellow) ;;
+            *)
+              echo "Lane is $lane. The factory never enqueues it."
+              echo "Factory assist stopped: lane is $lane." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+              ;;
+          esac
+          python3 .github/scripts/factory-classify.py \
+            --policy .github/automation-policy.yml --list-required-checks > required.txt
+          while IFS= read -r ctx; do
+            [ -n "$ctx" ] || continue
+            conclusion="$(gh api "repos/${REPO}/commits/${HEAD_SHA}/check-runs?per_page=100" \
+              --jq --arg name "$ctx" \
+              '[.check_runs[] | select(.name == $name)] | max_by(.id) | .conclusion // empty')"
+            case "$conclusion" in
+              success|skipped|neutral) ;;
+              *)
+                echo "Required check '$ctx' is not green on this head (conclusion: ${conclusion:-none}). Not enqueuing."
+                echo "Factory assist stopped: required check '$ctx' is not green." >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+                ;;
+            esac
+          done < required.txt
+          gh api graphql \
+            -f query='mutation($id: ID!) { enqueuePullRequest(input: {pullRequestId: $id}) { mergeQueueEntry { id state position } } }' \
+            -F id="$PR_NODE_ID" > enqueue.json
+          cat enqueue.json
+          echo "Enqueued PR #$PR_NUMBER (lane: $lane) into the merge queue." >> "$GITHUB_STEP_SUMMARY"

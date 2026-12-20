@@ -134,6 +134,9 @@ def classify(pr, policy=None):
     manual_set = {d.lower() for d in policy["manual_dependencies"]}
     manual = [d for d in deps if d in manual_set]
     ecosystem = (pr.get("ecosystem") or "").strip()
+    # Dependabot's metadata calls the GitHub Actions ecosystem "actions";
+    # the policy (and Dependabot's own config) calls it "github-actions".
+    ecosystem = {"actions": "github-actions"}.get(ecosystem, ecosystem)
     update_type = pr.get("update_type") or ""
 
     red_hits = [p for p in paths if _matches(p, policy["red_paths"])]
@@ -235,6 +238,11 @@ def self_test():
          {"author": "dependabot[bot]", "ecosystem": "pip",
           "update_type": "",
           "dependencies": ["huggingface-hub"], "files": base_files}, "yellow"),
+        ("actions alias green",
+         {"author": "dependabot[bot]", "ecosystem": "actions",
+          "update_type": "version-update:semver-patch",
+          "dependencies": ["actions/checkout"],
+          "files": [{"filename": ".github/workflows/ci.yml", "status": "modified"}]}, "green"),
         ("swift fluidaudio yellow",
          {"author": "dependabot[bot]", "ecosystem": "swift",
           "update_type": "version-update:semver-patch",

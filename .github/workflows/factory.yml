@@ -86,11 +86,11 @@ jobs:
             --arg update_type "$UPDATE_TYPE" \
             --arg mode "$mode" \
             --arg deps "$DEPENDENCIES" \
-            --slurpfile files files.json \
+            --argjson files "$(cat files.json)" \
             '{author: $author, ecosystem: $ecosystem, update_type: $update_type,
               mode: $mode,
               dependencies: ($deps | split(",") | map(select(length > 0))),
-              files: $files[0]}' > pr.json
+              files: $files}' > pr.json
           python3 .github/scripts/factory-classify.py \
             --input pr.json --policy .github/automation-policy.yml \
             --markdown-out comment.md | tee result.json

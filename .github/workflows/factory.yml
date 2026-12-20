@@ -70,7 +70,12 @@ jobs:
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
-          ECOSYSTEM: ${{ steps.meta.outputs.dependency-ecosystem || steps.meta.outputs.dependency-group || '' }}
+          # fetch-metadata v3 output names (see the pinned action's
+          # action.yml): package-ecosystem is the first dependency's
+          # ecosystem (a Dependabot PR is single-ecosystem by config
+          # entry, grouped or not); dependency-group is the group name
+          # and must never be used as the ecosystem.
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem || '' }}
           UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
           DEPENDENCIES: ${{ steps.meta.outputs.dependency-names }}
         run: |

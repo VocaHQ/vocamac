@@ -17,12 +17,11 @@ name: Software Factory
 # - Values from the event/metadata pass into scripts through env:, never
 #   inline in run: (see AGENTS.md).
 # - GitHub downgrades GITHUB_TOKEN to read-only on Dependabot-triggered
-#   pull_request workflows, so posting the decision comment/labels needs a
-#   dedicated write-capable factory token in the FACTORY_TOKEN secret (a
-#   GitHub App installation token or fine-grained PAT for a factory bot
-#   identity). Until that secret exists the decision is recorded in the job
-#   summary only and the posting steps are skipped — the job stays green and
-#   merges nothing either way. Dependabot's own config labels still apply.
+#   pull_request workflows, so this job cannot post comments/labels and
+#   merges nothing. It uploads the lane decision as an artifact; the
+#   separate workflow_run poster (.github/workflows/factory-post.yml), which
+#   runs from the default branch with a write-capable token, validates and
+#   posts it. No PR code is ever executed with write permissions.
 
 on:
   pull_request:
@@ -53,8 +52,6 @@ jobs:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     permissions:
       contents: read
-      issues: write
-      pull-requests: write
     steps:
       - name: Dependabot metadata
         id: meta
@@ -98,56 +95,17 @@ jobs:
             --input pr.json --policy .github/automation-policy.yml \
             --markdown-out comment.md | tee result.json
           cat comment.md >> "$GITHUB_STEP_SUMMARY"
-          echo "lane=$(jq -r .lane result.json)" >> "$GITHUB_OUTPUT"
+          cp comment.md decision.md
+          lane="$(jq -r .lane result.json)"
+          echo "lane=${lane}" >> "$GITHUB_OUTPUT"
+          echo "${lane}" > lane.txt
 
-      - name: Check factory token
-        id: factory-token
-        env:
-          FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
-        run: |
-          if [ -n "$FACTORY_TOKEN" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::FACTORY_TOKEN secret is not configured; lane decision recorded in the job summary only (GitHub makes GITHUB_TOKEN read-only on Dependabot PR workflows)."
-          fi
-
-      - name: Comment lane decision
-        if: steps.factory-token.outputs.configured == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
-          REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-          jq -Rs '{body: .}' comment.md > comment-payload.json
-          existing="$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" \
-            --jq '[.[] | select(.body | contains("<!-- software-factory -->"))] | last | .id // empty')"
-          if [ -n "$existing" ]; then
-            gh api -X PATCH "repos/${REPO}/issues/comments/${existing}" --input comment-payload.json > /dev/null
-          else
-            gh api -X POST "repos/${REPO}/issues/${PR_NUMBER}/comments" --input comment-payload.json > /dev/null
-          fi
-
-      - name: Apply lane label
-        if: steps.factory-token.outputs.configured == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
-          REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          LANE: ${{ steps.classify.outputs.lane }}
-        run: |
-          set -euo pipefail
-          gh label create "factory:green" --repo "$REPO" --color 0E8A16 \
-            --description "Software factory: automatable lane" --force
-          gh label create "factory:yellow" --repo "$REPO" --color FBCA04 \
-            --description "Software factory: maintainer approval required" --force
-          gh label create "factory:red" --repo "$REPO" --color B60205 \
-            --description "Software factory: manual PR only" --force
-          for lane in green yellow red; do
-            if [ "$lane" = "$LANE" ]; then
-              gh pr edit "$PR_NUMBER" --repo "$REPO" --add-label "factory:${lane}"
-            else
-              gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label "factory:${lane}" || true
-            fi
-          done
+      - name: Upload lane decision
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: factory-decision
+          path: |
+            decision.md
+            lane.txt
+          retention-days: 1
+          if-no-files-found: error

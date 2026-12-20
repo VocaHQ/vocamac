@@ -42,6 +42,7 @@ DEFAULT_POLICY = {
         ".github/automation-policy.yml",
         ".github/scripts/**",
         ".github/workflows/factory.yml",
+        ".github/workflows/factory-post.yml",
         ".github/CODEOWNERS",
     ],
     "green_files": {

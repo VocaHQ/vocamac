@@ -134,8 +134,11 @@ def classify(pr, policy=None):
     manual_set = {d.lower() for d in policy["manual_dependencies"]}
     manual = [d for d in deps if d in manual_set]
     ecosystem = (pr.get("ecosystem") or "").strip()
-    # Dependabot's metadata calls the GitHub Actions ecosystem "actions";
-    # the policy (and Dependabot's own config) calls it "github-actions".
+    # Dependabot's metadata ecosystem names differ from the policy's:
+    # fetch-metadata reports "github_actions" (v3 package-ecosystem) and
+    # "actions" (v2 dependency-ecosystem). Normalize separators and map
+    # the short alias so all forms land on the policy's "github-actions".
+    ecosystem = ecosystem.replace("_", "-")
     ecosystem = {"actions": "github-actions"}.get(ecosystem, ecosystem)
     update_type = pr.get("update_type") or ""
 
@@ -240,6 +243,11 @@ def self_test():
           "dependencies": ["huggingface-hub"], "files": base_files}, "yellow"),
         ("actions alias green",
          {"author": "dependabot[bot]", "ecosystem": "actions",
+          "update_type": "version-update:semver-patch",
+          "dependencies": ["actions/checkout"],
+          "files": [{"filename": ".github/workflows/ci.yml", "status": "modified"}]}, "green"),
+        ("github_actions underscore green",
+         {"author": "dependabot[bot]", "ecosystem": "github_actions",
           "update_type": "version-update:semver-patch",
           "dependencies": ["actions/checkout"],
           "files": [{"filename": ".github/workflows/ci.yml", "status": "modified"}]}, "green"),

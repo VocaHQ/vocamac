@@ -1,0 +1,91 @@
+# Software factory policy for VocaMac.
+#
+# This file is the security boundary for automated PR handling. The classifier
+# (.github/scripts/factory-classify.py) and the factory workflow
+# (.github/workflows/factory.yml) implement exactly what is declared here, and
+# changes to this file require code-owner review (see .github/CODEOWNERS).
+#
+# Modes:
+#   dry-run   Classifier labels/comments Dependabot PRs with a lane decision
+#             and merges nothing. The factory starts here.
+#   assisted  Green-lane PRs still need a maintainer approval; on approval the
+#             factory enables GitHub auto-merge so the merge queue merges them
+#             once every required check is green.
+#   auto      Green-lane PRs merge without a human approval, via a dedicated
+#             factory bot identity. Not enabled until dry-run/assisted soak
+#             data shows a month with no false-green decisions or reverts.
+#
+# Change `mode` only in a reviewed PR, one step at a time.
+version: 1
+mode: dry-run
+
+# Only machine-authored PRs are ever classified. Human/contributor PRs are
+# ignored by the factory and always get normal human review (plus Greptile).
+trusted_authors:
+  - "dependabot[bot]"
+
+# Dependency releases must age before Dependabot even proposes them
+# (cooldown in dependabot.yml). The classifier does not re-check age; the
+# cooldown supplies it.
+cooldown_days: 7
+
+# Dependencies whose pins are deliberate (AGENTS.md: sherpa-onnx is an exact
+# pin matching its xcframework, LLM.swift is an exact tag vendoring a pinned
+# llama.cpp). Dependabot is told to ignore them (dependabot.yml) and any PR
+# touching them is red-lane: manual, deliberate bumps only.
+manual_dependencies:
+  - "sherpa-onnx"
+  - "llm.swift"
+
+lanes:
+  # Fully automatable once the mode is armed: pinned GitHub Actions bumps
+  # (diff may only touch workflow files Dependabot rewrites, files must be
+  # modified rather than added/removed, never a major bump) and the
+  # hash-locked Hugging Face CLI used by CI/release tooling (pip, confined to
+  # .github/requirements/, validated by the "Hugging Face CLI Lockfile" job).
+  green:
+    ecosystems:
+      - github-actions
+      - pip
+    allowed_files:
+      github-actions:
+        - ".github/workflows/*.yml"
+        - ".github/workflows/*.yaml"
+      pip:
+        - ".github/requirements/*"
+  # A human looks, then the factory may merge: every other dependency bump,
+  # including all Swift package bumps. FluidAudio minors change ASR APIs
+  # (AGENTS.md) and can compile green while mis-hearing, so they need a
+  # maintainer ear, not just CI. Sherpa/LLM bumps are red, see above.
+  yellow:
+    ecosystems:
+      - swift
+    default: true # anything unrecognised falls here, never to green
+  # Never automatic, always a deliberate human PR: application sources,
+  # tests, build/release scripts, entitlements and signing surface, the app
+  # package pins for manual dependencies, and the factory machinery itself.
+  red:
+    paths:
+      - "Sources/**"
+      - "Tests/**"
+      - "scripts/**"
+      - "*.entitlements"
+      - ".github/automation-policy.yml"
+      - ".github/scripts/**"
+      - ".github/workflows/factory.yml"
+      - ".github/workflows/factory-post.yml"
+      - ".github/CODEOWNERS"
+
+# Checks that must be green before any lane may merge (enforced by the
+# branch ruleset + native auto-merge/merge queue, recorded here so the
+# policy, the ruleset, and reviewers all read the same list). The CI context
+# is the aggregate job in ci.yml: Test (Debug), Build (Release), Verify App
+# Bundle, Verify App Store Bundle, SwiftLint, Hugging Face CLI Lockfile and
+# Build Website. Test (macOS 27) is deliberately non-blocking today.
+required_checks:
+  - "CI"
+  - "Dependency Review"
+  - "zizmor"
+  - "Analyze (actions)"
+  - "Analyze (javascript-typescript)"
+  - "Analyze (ruby)"

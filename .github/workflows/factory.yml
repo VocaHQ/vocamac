@@ -1,0 +1,128 @@
+name: Software Factory
+
+# Software factory pilot for Dependabot PRs. Policy:
+# .github/automation-policy.yml. Classifier: .github/scripts/factory-classify.py.
+#
+# CURRENT MODE IS DRY-RUN (see the policy file): this workflow labels and
+# comments Dependabot PRs with a lane decision and merges nothing. Arming
+# (`mode: assisted`/`auto`) is a later, separately reviewed change.
+#
+# Security shape:
+# - Plain pull_request trigger (never pull_request_target) on same-repo
+#   Dependabot branches only; human PRs are ignored by the classifier job.
+# - The classifier job checks out the PR *base* SHA, so the code that
+#   classifies a PR is the trusted copy on main, never PR-head content.
+#   PR files/dependencies come from the API and dependabot/fetch-metadata.
+# - Top-level permissions are empty; each job grants only what it needs.
+# - Values from the event/metadata pass into scripts through env:, never
+#   inline in run: (see AGENTS.md).
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  classifier-tests:
+    name: Factory Classifier Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run classifier self-test
+        run: python3 .github/scripts/factory-classify.py --self-test
+
+  classify:
+    name: Factory Classification
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Dependabot metadata
+        id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Checkout trusted classifier (PR base)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Classify
+        id: classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          ECOSYSTEM: ${{ steps.meta.outputs.dependency-ecosystem || steps.meta.outputs.dependency-group || '' }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          DEPENDENCIES: ${{ steps.meta.outputs.dependency-names }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${REPO}/pulls/${PR_NUMBER}/files" --paginate \
+            --jq '[.[] | {filename, status}]' > files.json
+          mode="$(grep -E '^mode:' .github/automation-policy.yml | awk '{print $2}')"
+          jq -n \
+            --arg author "$AUTHOR" \
+            --arg ecosystem "$ECOSYSTEM" \
+            --arg update_type "$UPDATE_TYPE" \
+            --arg mode "$mode" \
+            --arg deps "$DEPENDENCIES" \
+            --slurpfile files files.json \
+            '{author: $author, ecosystem: $ecosystem, update_type: $update_type,
+              mode: $mode,
+              dependencies: ($deps | split(",") | map(select(length > 0))),
+              files: $files[0]}' > pr.json
+          python3 .github/scripts/factory-classify.py \
+            --input pr.json --markdown-out comment.md | tee result.json
+          echo "lane=$(jq -r .lane result.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Comment lane decision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          jq -Rs '{body: .}' comment.md > comment-payload.json
+          existing="$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+            --jq '[.[] | select(.body | contains("<!-- software-factory -->"))] | last | .id // empty')"
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/${REPO}/issues/comments/${existing}" --input comment-payload.json > /dev/null
+          else
+            gh api -X POST "repos/${REPO}/issues/${PR_NUMBER}/comments" --input comment-payload.json > /dev/null
+          fi
+
+      - name: Apply lane label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          LANE: ${{ steps.classify.outputs.lane }}
+        run: |
+          set -euo pipefail
+          gh label create "factory:green" --repo "$REPO" --color 0E8A16 \
+            --description "Software factory: automatable lane" --force
+          gh label create "factory:yellow" --repo "$REPO" --color FBCA04 \
+            --description "Software factory: maintainer approval required" --force
+          gh label create "factory:red" --repo "$REPO" --color B60205 \
+            --description "Software factory: manual PR only" --force
+          for lane in green yellow red; do
+            if [ "$lane" = "$LANE" ]; then
+              gh pr edit "$PR_NUMBER" --repo "$REPO" --add-label "factory:${lane}"
+            else
+              gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label "factory:${lane}" || true
+            fi
+          done

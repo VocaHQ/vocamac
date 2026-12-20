@@ -1,0 +1,22 @@
+# Code owners for VocaMac.
+#
+# Sensitive surface: anything that can change what ships, who can merge, or
+# how the factory decides. Keep this list short and owner-only; the branch
+# ruleset pairs with it (code-owner review + required checks on main).
+
+# Factory machinery: policy, classifier, workflow, and this file.
+.github/automation-policy.yml        @jatinkrmalik
+.github/workflows/factory.yml        @jatinkrmalik
+.github/scripts/factory-classify.py  @jatinkrmalik
+.github/CODEOWNERS                   @jatinkrmalik
+
+# CI/CD and dependency intake.
+.github/workflows/**                 @jatinkrmalik
+.github/dependabot.yml               @jatinkrmalik
+.github/zizmor.yml                   @jatinkrmalik
+
+# Signing / entitlements / release surface.
+Package.swift                        @jatinkrmalik
+VocaMac.entitlements                 @jatinkrmalik
+VocaMac-AppStore.entitlements        @jatinkrmalik
+scripts/**                           @jatinkrmalik

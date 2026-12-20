@@ -7,40 +7,54 @@ Reads one JSON object describing a PR and prints a lane decision:
      "dependencies": [...], "files": [{"filename": ..., "status": ...}],
      "mode": "dry-run" | "assisted" | "auto"}
 
-Lanes mirror .github/automation-policy.yml:
+The policy is read from .github/automation-policy.yml (--policy) when given:
+trusted authors, manual dependencies, red paths, and the green file
+allowlists all come from that file, so the reviewed policy — not constants
+in this script — decides lanes. Built-in defaults (used by --self-test)
+mirror the shipped policy and exist only so the script is testable alone.
+
+Lanes:
   green   automatable once armed (actions pin bumps, confined pip)
   yellow  maintainer approval required, then automatable
   red     manual deliberate PR only
   ignored not a trusted author; the factory does not touch the PR
 
 Safety defaults: anything unrecognised is yellow, manual dependencies and
-red paths are red, and majors are never green. This script never merges;
-the workflow decides what to do with the lane, and only in assisted/auto
-modes (see automation-policy.yml).
+red paths are red, and majors or unknown update types are never green. This
+script never merges; the workflow decides what to do with the lane, and
+only in assisted/auto modes (see automation-policy.yml).
 """
 
 import argparse
 import fnmatch
 import json
+import re
 import sys
 
-TRUSTED_AUTHOR = "dependabot[bot]"
-MANUAL_DEPENDENCIES = {"sherpa-onnx", "llm.swift"}
+DEFAULT_POLICY = {
+    "trusted_authors": ["dependabot[bot]"],
+    "manual_dependencies": ["sherpa-onnx", "llm.swift"],
+    "red_paths": [
+        "Sources/**",
+        "Tests/**",
+        "scripts/**",
+        "*.entitlements",
+        ".github/automation-policy.yml",
+        ".github/scripts/**",
+        ".github/workflows/factory.yml",
+        ".github/CODEOWNERS",
+    ],
+    "green_files": {
+        "github-actions": [".github/workflows/*.yml", ".github/workflows/*.yaml"],
+        "pip": [".github/requirements/*"],
+    },
+}
 
-RED_PATHS = [
-    "Sources/**",
-    "Tests/**",
-    "scripts/**",
-    "*.entitlements",
-    ".github/automation-policy.yml",
-    ".github/scripts/**",
-    ".github/workflows/factory.yml",
-    ".github/CODEOWNERS",
-]
-
-GREEN_FILES = {
-    "github-actions": [".github/workflows/*.yml", ".github/workflows/*.yaml"],
-    "pip": [".github/requirements/*"],
+# Only these Dependabot update types may ever reach the green lane. Anything
+# else (major, unknown, missing, tooling updates) is yellow at best.
+GREEN_UPDATE_TYPES = {
+    "version-update:semver-patch",
+    "version-update:semver-minor",
 }
 
 
@@ -48,26 +62,86 @@ def _matches(path, patterns):
     return any(fnmatch.fnmatchcase(path, p) for p in patterns)
 
 
-def classify(pr):
+def parse_policy_text(text):
+    """Parse the parts of automation-policy.yml the classifier consumes.
+
+    Deliberately tiny and indentation-based (stdlib has no YAML parser):
+    it understands the shipped file's shape — top-level keys, two-space
+    lane keys, and dash lists — and ignores everything else (comments,
+    required_checks, prose). Failing to recognise the file shape raises
+    ValueError via missing sections in load_policy, never silently
+    falling back to permissive defaults.
+    """
+    policy = {
+        "trusted_authors": [],
+        "manual_dependencies": [],
+        "red_paths": [],
+        "green_files": {},
+    }
+    top = lane = sub = eco = None
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].rstrip()
+        if not line.strip():
+            continue
+        item = re.match(r"^(\s*)- (.+)$", line)
+        if item:
+            value = item.group(2).strip().strip('"').strip("'")
+            if top == "trusted_authors":
+                policy["trusted_authors"].append(value)
+            elif top == "manual_dependencies":
+                policy["manual_dependencies"].append(value)
+            elif top == "lanes" and lane == "red" and sub == "paths":
+                policy["red_paths"].append(value)
+            elif top == "lanes" and lane == "green" and sub == "allowed_files" and eco:
+                policy["green_files"].setdefault(eco, []).append(value)
+            continue
+        key = re.match(r"^(\s*)([\w-]+):\s*$", line)
+        if key:
+            indent, name = len(key.group(1)), key.group(2)
+            if indent == 0:
+                top, lane, sub, eco = name, None, None, None
+            elif top == "lanes" and indent == 2:
+                lane, sub, eco = name, None, None
+            elif top == "lanes" and lane == "green" and sub == "allowed_files" and indent == 6:
+                eco = name
+            elif top == "lanes" and indent == 4:
+                sub = name
+    return policy
+
+
+def load_policy(path):
+    with open(path, encoding="utf-8") as fh:
+        policy = parse_policy_text(fh.read())
+    missing = [k for k in ("trusted_authors", "manual_dependencies", "red_paths", "green_files")
+               if not policy[k]]
+    if missing or not policy["green_files"]:
+        raise ValueError(f"policy {path} is missing or empty sections: {', '.join(missing)}")
+    policy["manual_dependencies"] = [d.lower() for d in policy["manual_dependencies"]]
+    return policy
+
+
+def classify(pr, policy=None):
+    policy = policy or DEFAULT_POLICY
     reasons = []
     author = pr.get("author", "")
-    if author != TRUSTED_AUTHOR:
-        return "ignored", [f"author {author!r} is not the trusted Dependabot bot"]
+    if author not in policy["trusted_authors"]:
+        return "ignored", [f"author {author!r} is not a trusted factory author"]
 
     files = pr.get("files") or []
     paths = [f.get("filename", "") for f in files]
     deps = [d.strip().lower() for d in pr.get("dependencies") or [] if d.strip()]
-    manual = [d for d in deps if d in MANUAL_DEPENDENCIES]
+    manual_set = {d.lower() for d in policy["manual_dependencies"]}
+    manual = [d for d in deps if d in manual_set]
     ecosystem = (pr.get("ecosystem") or "").strip()
     update_type = pr.get("update_type") or ""
 
-    red_hits = [p for p in paths if _matches(p, RED_PATHS)]
+    red_hits = [p for p in paths if _matches(p, policy["red_paths"])]
     if red_hits:
         reasons.append(f"touches red-lane path(s): {', '.join(sorted(red_hits))}")
     if manual:
         reasons.append(
             f"bumps deliberately pinned dependenc(ies): {', '.join(sorted(manual))} "
-            "(AGENTS.md: exact pins, manual bumps only)"
+            "(policy manual_dependencies: manual bumps only)"
         )
     if reasons:
         return "red", reasons
@@ -78,11 +152,15 @@ def classify(pr):
             "maintainer to check the upstream API/behaviour notes"
         ]
 
-    if ecosystem not in GREEN_FILES:
+    green_files = policy["green_files"]
+    if ecosystem not in green_files:
         return "yellow", [f"ecosystem {ecosystem!r} is not green-listed; defaulting to yellow"]
 
-    if update_type.endswith("semver-major"):
-        return "yellow", ["major version bump is never auto-merged"]
+    if update_type not in GREEN_UPDATE_TYPES:
+        return "yellow", [
+            f"update type {update_type or '(missing)'!r} is not a known patch/minor bump; "
+            "only known patch/minor updates may go green"
+        ]
 
     if not files:
         return "yellow", ["no changed files reported; refusing to guess"]
@@ -95,7 +173,7 @@ def classify(pr):
             + ", ".join(sorted(unmodified))
         ]
 
-    allowed = GREEN_FILES[ecosystem]
+    allowed = green_files[ecosystem]
     outside = [p for p in paths if not _matches(p, allowed)]
     if outside:
         return "yellow", [
@@ -103,8 +181,8 @@ def classify(pr):
         ]
 
     return "green", [
-        f"{ecosystem} bump by the trusted bot, confined to allowlisted "
-        f"file(s) ({', '.join(sorted(paths))}), update type {update_type or 'unknown'}"
+        f"{ecosystem} bump by a trusted bot, confined to allowlisted "
+        f"file(s) ({', '.join(sorted(paths))}), update type {update_type}"
     ]
 
 
@@ -144,41 +222,45 @@ def self_test():
     cases = [
         # (name, pr, expected lane)
         ("pip green",
-         {"author": TRUSTED_AUTHOR, "ecosystem": "pip",
+         {"author": "dependabot[bot]", "ecosystem": "pip",
           "update_type": "version-update:semver-minor",
           "dependencies": ["huggingface-hub"], "files": base_files}, "green"),
         ("actions green",
-         {"author": TRUSTED_AUTHOR, "ecosystem": "github-actions",
+         {"author": "dependabot[bot]", "ecosystem": "github-actions",
           "update_type": "version-update:semver-minor",
           "dependencies": ["actions/checkout"],
           "files": [{"filename": ".github/workflows/ci.yml", "status": "modified"}]}, "green"),
+        ("pip unknown update type yellow",
+         {"author": "dependabot[bot]", "ecosystem": "pip",
+          "update_type": "",
+          "dependencies": ["huggingface-hub"], "files": base_files}, "yellow"),
         ("swift fluidaudio yellow",
-         {"author": TRUSTED_AUTHOR, "ecosystem": "swift",
+         {"author": "dependabot[bot]", "ecosystem": "swift",
           "update_type": "version-update:semver-patch",
           "dependencies": ["fluidaudio"],
           "files": [{"filename": "Package.resolved", "status": "modified"}]}, "yellow"),
         ("swift sherpa red",
-         {"author": TRUSTED_AUTHOR, "ecosystem": "swift",
-          "update_type": "version-update:semver-major",
+         {"author": "dependabot[bot]", "ecosystem": "swift",
+          "update_type": "version-update:semver-patch",
           "dependencies": ["sherpa-onnx"],
           "files": [{"filename": "Package.resolved", "status": "modified"}]}, "red"),
         ("factory itself red",
-         {"author": TRUSTED_AUTHOR, "ecosystem": "github-actions",
+         {"author": "dependabot[bot]", "ecosystem": "github-actions",
           "update_type": "version-update:semver-minor",
           "dependencies": ["actions/checkout"],
           "files": [{"filename": ".github/workflows/factory.yml", "status": "modified"}]}, "red"),
         ("actions major yellow",
-         {"author": TRUSTED_AUTHOR, "ecosystem": "github-actions",
+         {"author": "dependabot[bot]", "ecosystem": "github-actions",
           "update_type": "version-update:semver-major",
           "dependencies": ["actions/checkout"],
           "files": [{"filename": ".github/workflows/ci.yml", "status": "modified"}]}, "yellow"),
         ("actions added file yellow",
-         {"author": TRUSTED_AUTHOR, "ecosystem": "github-actions",
+         {"author": "dependabot[bot]", "ecosystem": "github-actions",
           "update_type": "version-update:semver-patch",
           "dependencies": ["actions/checkout"],
           "files": [{"filename": ".github/workflows/new.yml", "status": "added"}]}, "yellow"),
         ("unknown ecosystem yellow",
-         {"author": TRUSTED_AUTHOR, "ecosystem": "npm",
+         {"author": "dependabot[bot]", "ecosystem": "npm",
           "update_type": "version-update:semver-patch",
           "dependencies": ["left-pad"], "files": base_files}, "yellow"),
         ("human ignored",
@@ -194,6 +276,44 @@ def self_test():
         print(f"{status}: {name} -> {lane} (expected {expected})")
         if lane != expected:
             failures.append(name)
+
+    # The shipped policy must be parseable and must actually drive decisions:
+    # a synthetic policy that manual-pins fluidaudio has to turn the fluidaudio
+    # bump red, proving classify() reads policy instead of baked-in constants.
+    sample = """
+trusted_authors:
+  - "dependabot[bot]"
+manual_dependencies:
+  - "fluidaudio"
+lanes:
+  green:
+    allowed_files:
+      pip:
+        - ".github/requirements/*"
+  red:
+    paths:
+      - "Sources/**"
+"""
+    parsed = parse_policy_text(sample)
+    policy_ok = (
+        parsed["trusted_authors"] == ["dependabot[bot]"]
+        and parsed["manual_dependencies"] == ["fluidaudio"]
+        and parsed["red_paths"] == ["Sources/**"]
+        and parsed["green_files"] == {"pip": [".github/requirements/*"]}
+    )
+    lane, _ = classify(
+        {"author": "dependabot[bot]", "ecosystem": "swift",
+         "update_type": "version-update:semver-patch",
+         "dependencies": ["fluidaudio"],
+         "files": [{"filename": "Package.resolved", "status": "modified"}]},
+        policy=parsed,
+    )
+    policy_lane_ok = lane == "red"
+    print(f"{'ok' if policy_ok else 'FAIL'}: policy parser extracts shipped-policy shape")
+    print(f"{'ok' if policy_lane_ok else 'FAIL'}: policy manual_dependencies drives red lane")
+    if not (policy_ok and policy_lane_ok):
+        failures.append("policy")
+
     if failures:
         print(f"self-test FAILED: {', '.join(failures)}", file=sys.stderr)
         return 1
@@ -204,6 +324,7 @@ def self_test():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", help="JSON file describing the PR")
+    parser.add_argument("--policy", help="automation-policy.yml to classify by")
     parser.add_argument("--markdown-out", help="also write the PR comment body here")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
@@ -213,7 +334,8 @@ def main():
 
     with open(args.input, encoding="utf-8") as fh:
         pr = json.load(fh)
-    lane, reasons = classify(pr)
+    policy = load_policy(args.policy) if args.policy else DEFAULT_POLICY
+    lane, reasons = classify(pr, policy=policy)
     print(json.dumps({"lane": lane, "reasons": reasons}))
     if args.markdown_out:
         with open(args.markdown_out, "w", encoding="utf-8") as fh:

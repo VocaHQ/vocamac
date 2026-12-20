@@ -16,6 +16,13 @@ name: Software Factory
 # - Top-level permissions are empty; each job grants only what it needs.
 # - Values from the event/metadata pass into scripts through env:, never
 #   inline in run: (see AGENTS.md).
+# - GitHub downgrades GITHUB_TOKEN to read-only on Dependabot-triggered
+#   pull_request workflows, so posting the decision comment/labels needs a
+#   dedicated write-capable factory token in the FACTORY_TOKEN secret (a
+#   GitHub App installation token or fine-grained PAT for a factory bot
+#   identity). Until that secret exists the decision is recorded in the job
+#   summary only and the posting steps are skipped — the job stays green and
+#   merges nothing either way. Dependabot's own config labels still apply.
 
 on:
   pull_request:
@@ -71,8 +78,10 @@ jobs:
           DEPENDENCIES: ${{ steps.meta.outputs.dependency-names }}
         run: |
           set -euo pipefail
+          # --paginate emits one JSON array per page; slurp and merge them so
+          # files past the first page are classified too, not just page one.
           gh api "repos/${REPO}/pulls/${PR_NUMBER}/files" --paginate \
-            --jq '[.[] | {filename, status}]' > files.json
+            --jq '[.[] | {filename, status}]' | jq -s 'add' > files.json
           mode="$(grep -E '^mode:' .github/automation-policy.yml | awk '{print $2}')"
           jq -n \
             --arg author "$AUTHOR" \
@@ -86,12 +95,27 @@ jobs:
               dependencies: ($deps | split(",") | map(select(length > 0))),
               files: $files[0]}' > pr.json
           python3 .github/scripts/factory-classify.py \
-            --input pr.json --markdown-out comment.md | tee result.json
+            --input pr.json --policy .github/automation-policy.yml \
+            --markdown-out comment.md | tee result.json
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
           echo "lane=$(jq -r .lane result.json)" >> "$GITHUB_OUTPUT"
 
-      - name: Comment lane decision
+      - name: Check factory token
+        id: factory-token
         env:
-          GH_TOKEN: ${{ github.token }}
+          FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+        run: |
+          if [ -n "$FACTORY_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::FACTORY_TOKEN secret is not configured; lane decision recorded in the job summary only (GitHub makes GITHUB_TOKEN read-only on Dependabot PR workflows)."
+          fi
+
+      - name: Comment lane decision
+        if: steps.factory-token.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
@@ -106,8 +130,9 @@ jobs:
           fi
 
       - name: Apply lane label
+        if: steps.factory-token.outputs.configured == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           LANE: ${{ steps.classify.outputs.lane }}

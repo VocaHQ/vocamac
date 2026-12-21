@@ -33,6 +33,8 @@ import sys
 
 DEFAULT_POLICY = {
     "trusted_authors": ["dependabot[bot]"],
+    "approvers": ["jatinkrmalik", "Mr-Sunglasses"],
+    "required_checks": ["CI", "Dependency Review", "zizmor"],
     "manual_dependencies": ["sherpa-onnx", "llm.swift"],
     "red_paths": [
         "Sources/**",
@@ -43,6 +45,7 @@ DEFAULT_POLICY = {
         ".github/scripts/**",
         ".github/workflows/factory.yml",
         ".github/workflows/factory-post.yml",
+        ".github/workflows/factory-assist.yml",
         ".github/CODEOWNERS",
     ],
     "green_files": {
@@ -69,12 +72,14 @@ def parse_policy_text(text):
     Deliberately tiny and indentation-based (stdlib has no YAML parser):
     it understands the shipped file's shape — top-level keys, two-space
     lane keys, and dash lists — and ignores everything else (comments,
-    required_checks, prose). Failing to recognise the file shape raises
+    prose). Failing to recognise the file shape raises
     ValueError via missing sections in load_policy, never silently
     falling back to permissive defaults.
     """
     policy = {
         "trusted_authors": [],
+        "approvers": [],
+        "required_checks": [],
         "manual_dependencies": [],
         "red_paths": [],
         "green_files": {},
@@ -89,6 +94,10 @@ def parse_policy_text(text):
             value = item.group(2).strip().strip('"').strip("'")
             if top == "trusted_authors":
                 policy["trusted_authors"].append(value)
+            elif top == "approvers":
+                policy["approvers"].append(value)
+            elif top == "required_checks":
+                policy["required_checks"].append(value)
             elif top == "manual_dependencies":
                 policy["manual_dependencies"].append(value)
             elif top == "lanes" and lane == "red" and sub == "paths":
@@ -113,7 +122,8 @@ def parse_policy_text(text):
 def load_policy(path):
     with open(path, encoding="utf-8") as fh:
         policy = parse_policy_text(fh.read())
-    missing = [k for k in ("trusted_authors", "manual_dependencies", "red_paths", "green_files")
+    missing = [k for k in ("trusted_authors", "approvers", "required_checks",
+                            "manual_dependencies", "red_paths", "green_files")
                if not policy[k]]
     if missing or not policy["green_files"]:
         raise ValueError(f"policy {path} is missing or empty sections: {', '.join(missing)}")
@@ -266,6 +276,11 @@ def self_test():
           "update_type": "version-update:semver-minor",
           "dependencies": ["actions/checkout"],
           "files": [{"filename": ".github/workflows/factory.yml", "status": "modified"}]}, "red"),
+        ("factory-assist itself red",
+         {"author": "dependabot[bot]", "ecosystem": "github-actions",
+          "update_type": "version-update:semver-minor",
+          "dependencies": ["actions/checkout"],
+          "files": [{"filename": ".github/workflows/factory-assist.yml", "status": "modified"}]}, "red"),
         ("actions major yellow",
          {"author": "dependabot[bot]", "ecosystem": "github-actions",
           "update_type": "version-update:semver-major",
@@ -300,6 +315,12 @@ def self_test():
     sample = """
 trusted_authors:
   - "dependabot[bot]"
+approvers:
+  - "jatinkrmalik"
+  - "Mr-Sunglasses"
+required_checks:
+  - "CI"
+  - "Dependency Review"
 manual_dependencies:
   - "fluidaudio"
 lanes:
@@ -314,6 +335,8 @@ lanes:
     parsed = parse_policy_text(sample)
     policy_ok = (
         parsed["trusted_authors"] == ["dependabot[bot]"]
+        and parsed["approvers"] == ["jatinkrmalik", "Mr-Sunglasses"]
+        and parsed["required_checks"] == ["CI", "Dependency Review"]
         and parsed["manual_dependencies"] == ["fluidaudio"]
         and parsed["red_paths"] == ["Sources/**"]
         and parsed["green_files"] == {"pip": [".github/requirements/*"]}
@@ -344,10 +367,20 @@ def main():
     parser.add_argument("--policy", help="automation-policy.yml to classify by")
     parser.add_argument("--markdown-out", help="also write the PR comment body here")
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--list-approvers", action="store_true",
+                        help="print policy approvers, one per line, and exit")
+    parser.add_argument("--list-required-checks", action="store_true",
+                        help="print policy required_checks, one per line, and exit")
     args = parser.parse_args()
 
     if args.self_test:
         return self_test()
+    if args.list_approvers or args.list_required_checks:
+        policy = load_policy(args.policy) if args.policy else DEFAULT_POLICY
+        key = "approvers" if args.list_approvers else "required_checks"
+        for value in policy[key]:
+            print(value)
+        return 0
 
     with open(args.input, encoding="utf-8") as fh:
         pr = json.load(fh)

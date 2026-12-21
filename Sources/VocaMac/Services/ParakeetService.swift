@@ -27,14 +27,15 @@ final class ParakeetService: @unchecked Sendable {
         case unified(UnifiedAsrManager)
         case streamingUnified(StreamingUnifiedAsrManager)
         case senseVoice(SenseVoiceManager)
+        case cohere(CoherePipeline, CoherePipeline.LoadedModels)
 
         func cleanup() async {
             switch self {
             case .tdt(let manager): await manager.cleanup()
             case .unified(let manager): await manager.cleanup()
             case .streamingUnified(let manager): await manager.cleanup()
-            // Holds only its CoreML models, released with the manager.
-            case .senseVoice: break
+            // Hold only their CoreML models, released with the manager.
+            case .senseVoice, .cohere: break
             }
         }
     }
@@ -83,11 +84,13 @@ final class ParakeetService: @unchecked Sendable {
         case nemotronUnified
         /// SenseVoiceSmall on the Neural Engine (`SenseVoiceManager`).
         case senseVoice
+        /// Cohere Transcribe 2.0 Nano on the Neural Engine (`CoherePipeline`).
+        case cohereNano
 
         /// The Unified checkpoint, or nil for a TDT model.
         var unifiedCheckpoint: ParakeetUnifiedModel.Checkpoint? {
             switch self {
-            case .tdt, .senseVoice: return nil
+            case .tdt, .senseVoice, .cohereNano: return nil
             case .unified: return .parakeetEnglish
             case .nemotronUnified: return .nemotronMultilingual
             }
@@ -98,6 +101,7 @@ final class ParakeetService: @unchecked Sendable {
         if size == .parakeetUnified { return .unified }
         if size == .nemotronUnified { return .nemotronUnified }
         if size == .senseVoiceNeuralEngine { return .senseVoice }
+        if size == .cohereTranscribeNano { return .cohereNano }
         return modelVersion(for: size).map(Family.tdt)
     }
 
@@ -127,6 +131,7 @@ final class ParakeetService: @unchecked Sendable {
         case .unified, .nemotronUnified:
             return family(for: size)?.unifiedCheckpoint.map(ParakeetUnifiedModel.directory(for:))
         case .senseVoice: return SenseVoiceNeuralEngineModel.directory
+        case .cohereNano: return CohereNanoNeuralEngineModel.directory
         case nil: return nil
         }
     }
@@ -143,6 +148,8 @@ final class ParakeetService: @unchecked Sendable {
             return ParakeetUnifiedModel.modelsExist(for: checkpoint, streaming: false)
         case .senseVoice:
             return SenseVoiceNeuralEngineModel.modelsExist()
+        case .cohereNano:
+            return CohereNanoNeuralEngineModel.modelsExist()
         case nil:
             return false
         }
@@ -160,6 +167,8 @@ final class ParakeetService: @unchecked Sendable {
             try await ParakeetUnifiedModel.download(checkpoint, onProgress: onProgress)
         case .senseVoice:
             try await SenseVoiceNeuralEngineModel.download(onProgress: onProgress)
+        case .cohereNano:
+            try await CohereNanoNeuralEngineModel.download(onProgress: onProgress)
         case nil:
             throw TranscriptionError.initializationFailed(.parakeet, reason: "Unknown Parakeet variant: \(size.rawValue)")
         }
@@ -239,6 +248,9 @@ final class ParakeetService: @unchecked Sendable {
             case .senseVoice:
                 onPhaseChange?("Compiling neural engine…")
                 manager = .senseVoice(try await SenseVoiceNeuralEngineModel.load(language: language))
+            case .cohereNano:
+                onPhaseChange?("Compiling neural engine…")
+                manager = .cohere(CoherePipeline(), try await CohereNanoNeuralEngineModel.load())
             }
             // A load the router gave up on (`Deadline`), or one the model was
             // dropped under since, may still finish later; it must not
@@ -284,6 +296,11 @@ final class ParakeetService: @unchecked Sendable {
                 _ = try await Self.streamingTranscript(of: WhisperService.warmUpAudio, with: manager)
             case .senseVoice(let manager):
                 _ = try await manager.transcribeDetailed(audio: WhisperService.warmUpAudio)
+            case .cohere(let pipeline, let models):
+                _ = try await pipeline.transcribe(
+                    audio: WhisperService.warmUpAudio, models: models, language: .english,
+                    transcriptMode: CohereNanoNeuralEngineModel.transcriptMode
+                )
             }
             let elapsed = CFAbsoluteTimeGetCurrent() - start
             VocaLogger.info(.parakeetService, "Warm-up decode took \(String(format: "%.2f", elapsed))s")
@@ -441,6 +458,17 @@ final class ParakeetService: @unchecked Sendable {
                 decodedText = result.text
                 tokenTimings = nil
                 detectedLanguage = result.language ?? language
+            case .cohere(let pipeline, let models):
+                // A language the model does not speak, or none, lets it
+                // detect one; it does not report which.
+                let result = try await pipeline.transcribeLong(
+                    audio: audioData,
+                    models: models,
+                    language: CohereNanoNeuralEngineModel.language(for: language),
+                    transcriptMode: CohereNanoNeuralEngineModel.transcriptMode
+                )
+                decodedText = result.text
+                tokenTimings = nil
             }
 
             var text = decodedText.trimmingCharacters(in: .whitespacesAndNewlines)

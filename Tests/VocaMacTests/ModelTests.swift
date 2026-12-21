@@ -184,7 +184,7 @@ final class ModelSizeTests: XCTestCase {
     }
 
     func testAllCasesCount() {
-        XCTAssertEqual(ModelSize.allCases.count, 33)
+        XCTAssertEqual(ModelSize.allCases.count, 35)
     }
 
     func testRawValues() {

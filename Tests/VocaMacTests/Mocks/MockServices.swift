@@ -536,9 +536,9 @@ final class MockModelManager: ModelManaging {
         case .vocaHinglish:
             return "vocahq_voca-hinglish_820MB"
         case .parakeetUltra, .parakeetV3, .parakeetRedux, .parakeetV2, .parakeetUnified,
-             .parakeetTdtCtc110m, .nemotronUnified, .senseVoiceNeuralEngine, .appleSpeech,
+             .parakeetTdtCtc110m, .nemotronUnified, .senseVoiceNeuralEngine, .cohereTranscribeNano, .appleSpeech,
              .moonshineTiny, .moonshineBase, .senseVoiceSmall, .gigaamV3, .gigaamV4, .canary180mFlash,
-             .qwen3Asr06B, .cohereTranscribe, .customEndpoint:
+             .qwen3Asr06B, .rumble2Flash, .cohereTranscribe, .customEndpoint:
             return size.rawValue
         }
     }

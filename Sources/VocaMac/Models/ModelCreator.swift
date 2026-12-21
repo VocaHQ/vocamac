@@ -211,9 +211,10 @@ extension ModelSize {
             return .usefulSensors
         case .senseVoiceSmall, .senseVoiceNeuralEngine:
             return .alibaba
-        case .qwen3Asr06B:
+        // Rumble-2-Flash is Reson8's re-training of Qwen3-ASR 0.6B.
+        case .qwen3Asr06B, .rumble2Flash:
             return .qwen
-        case .cohereTranscribe:
+        case .cohereTranscribe, .cohereTranscribeNano:
             return .cohere
         case .gigaamV3, .gigaamV4:
             return .sber

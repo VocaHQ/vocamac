@@ -19,9 +19,9 @@ let package = Package(
         // Since 1.0 it ships inside the Argmax Open-Source SDK, which vendors
         // swift-transformers' Hub and Tokenizers into ArgmaxCore.
         // https://github.com/argmaxinc/argmax-oss-swift
-        // Held to 1.1.x. A bare `from:` accepts every future 1.x, so a release
+        // Held to 1.2.x. A bare `from:` accepts every future 1.x, so a release
         // built from a clean checkout could silently pick up an untested minor.
-        .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", .upToNextMinor(from: "1.1.0")),
+        .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", .upToNextMinor(from: "1.2.0")),
         // FluidAudio — NVIDIA Parakeet TDT models as CoreML on the Neural Engine
         // https://github.com/FluidInference/FluidAudio
         // Held to 0.18.x: this is the version the engine is tested against, and
@@ -29,7 +29,7 @@ let package = Package(
         // the transcribe language hint, Nemotron Unified, the Unified
         // streaming manager) do not all exist in earlier releases.
         // FluidAudio is pre-1.0, so minor bumps may break the build.
-        .package(url: "https://github.com/FluidInference/FluidAudio.git", .upToNextMinor(from: "0.18.4")),
+        .package(url: "https://github.com/FluidInference/FluidAudio.git", .upToNextMinor(from: "0.18.8")),
         // sherpa-onnx — specialized ONNX models (Moonshine, SenseVoice,
         // GigaAM, Canary) via ONNX Runtime, CPU-only.
         // Pin the release and its matching binary xcframework for reproducible builds.
@@ -40,7 +40,7 @@ let package = Package(
         // (k2-fsa/sherpa-onnx#3919).
         .package(
             url: "https://github.com/k2-fsa/sherpa-onnx",
-            exact: "2.0.3"
+            exact: "2.0.4"
         ),
         // LLM.swift — llama.cpp GGUF runtime for optional on-device transcript cleanup.
         // Pin the exact release: the package is pre-1.0 in spirit (it re-vendors

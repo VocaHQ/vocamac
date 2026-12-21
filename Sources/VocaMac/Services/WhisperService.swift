@@ -1047,7 +1047,7 @@ final class WhisperService: @unchecked Sendable {
             DecodeQuality.Segment(
                 averageLogProbability: Double(segment.avgLogprob),
                 compressionRatio: Double(segment.compressionRatio),
-                // WhisperKit 1.1 never computes it and always reports 0.
+                // WhisperKit 1.1 never computed it and reported 0; 1.2 does.
                 noSpeechProbability: segment.noSpeechProb > 0 ? Double(segment.noSpeechProb) : nil,
                 weight: segment.tokens.count
             )

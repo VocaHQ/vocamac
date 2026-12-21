@@ -3,7 +3,7 @@
 //
 // Trimmed copy of swift-api-examples/SherpaOnnx.swift from the sherpa-onnx
 // project (https://github.com/k2-fsa/sherpa-onnx), release
-// v2.0.3, Copyright (c) 2023 Xiaomi
+// v2.0.4, Copyright (c) 2023 Xiaomi
 // Corporation, Apache License 2.0.
 //
 // The upstream file lives in the package's example target and declares
@@ -109,6 +109,22 @@ func sherpaOnnxOfflineFireRedAsrCtcModelConfig(
 ) -> SherpaOnnxOfflineFireRedAsrCtcModelConfig {
   return SherpaOnnxOfflineFireRedAsrCtcModelConfig(
     model: toCPointer(model)
+  )
+}
+
+func sherpaOnnxOfflineW2vBertCtcModelConfig(
+  model: String = ""
+) -> SherpaOnnxOfflineW2vBertCtcModelConfig {
+  return SherpaOnnxOfflineW2vBertCtcModelConfig(
+    model: toCPointer(model)
+  )
+}
+
+func sherpaOnnxKaldiModelConfig(
+  modelDir: String = ""
+) -> SherpaOnnxKaldiModelConfig {
+  return SherpaOnnxKaldiModelConfig(
+    model_dir: toCPointer(modelDir)
   )
 }
 
@@ -331,7 +347,10 @@ func sherpaOnnxOfflineModelConfig(
   qwen3Asr: SherpaOnnxOfflineQwen3ASRModelConfig =
     sherpaOnnxOfflineQwen3ASRModelConfig(),
   cohereTranscribe: SherpaOnnxOfflineCohereTranscribeModelConfig =
-    sherpaOnnxOfflineCohereTranscribeModelConfig()
+    sherpaOnnxOfflineCohereTranscribeModelConfig(),
+  w2vBertCtc: SherpaOnnxOfflineW2vBertCtcModelConfig =
+    sherpaOnnxOfflineW2vBertCtcModelConfig(),
+  kaldi: SherpaOnnxKaldiModelConfig = sherpaOnnxKaldiModelConfig()
 ) -> SherpaOnnxOfflineModelConfig {
   return SherpaOnnxOfflineModelConfig(
     transducer: transducer,
@@ -359,7 +378,9 @@ func sherpaOnnxOfflineModelConfig(
     funasr_nano: funasrNano,
     fire_red_asr_ctc: fireRedAsrCtc,
     qwen3_asr: qwen3Asr,
-    cohere_transcribe: cohereTranscribe
+    cohere_transcribe: cohereTranscribe,
+    w2v_bert_ctc: w2vBertCtc,
+    kaldi: kaldi
   )
 }
 

@@ -221,6 +221,20 @@ enum SherpaModelCatalog {
                 tokenizer: "tokenizer"
             )
         ),
+        // Reson8's fine-tune of Qwen3-ASR 0.6B: the same recognizer, 45
+        // languages. sherpa-onnx 2.0.4 fixed its special tokens and default
+        // prompt (k2-fsa/sherpa-onnx#4395), so it needs that runtime.
+        spec(
+            .rumble2Flash,
+            directory: "sherpa-onnx-rumble-2-flash-int8-2026-12-04",
+            sha256: "c79f486d5a042af4c1ab7b53e481422fa7692a02a5f3bc8985e2c984439d1c41",
+            kind: .qwen3Asr(
+                convFrontend: "conv_frontend.onnx",
+                encoder: "encoder.int8.onnx",
+                decoder: "decoder.int8.onnx",
+                tokenizer: "tokenizer"
+            )
+        ),
         spec(
             .cohereTranscribe,
             directory: "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01",

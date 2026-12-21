@@ -20,6 +20,8 @@ name: Software Factory Assist
 # - Enqueue uses the GraphQL enqueuePullRequest mutation with no merge method:
 #   the queue owns the merge strategy. Naming a method via auto-merge stalls
 #   queue adoption, which is why this workflow never calls gh pr merge --auto.
+#   expectedHeadOid pins the enqueue to the approved head, so a commit pushed
+#   mid-run cannot be queued under a stale approval.
 # - Top-level permissions are empty; the job grants only what it needs.
 # - Event/metadata values pass into scripts through env:, never inline.
 
@@ -116,8 +118,8 @@ jobs:
             --policy .github/automation-policy.yml --list-required-checks > required.txt
           while IFS= read -r ctx; do
             [ -n "$ctx" ] || continue
-            conclusion="$(gh api "repos/${REPO}/commits/${HEAD_SHA}/check-runs?per_page=100" \
-              --jq --arg name "$ctx" \
+            conclusion="$(gh api "repos/${REPO}/commits/${HEAD_SHA}/check-runs?per_page=100" | \
+              jq -r --arg name "$ctx" \
               '[.check_runs[] | select(.name == $name)] | max_by(.id) | .conclusion // empty')"
             case "$conclusion" in
               success|skipped|neutral) ;;
@@ -129,7 +131,7 @@ jobs:
             esac
           done < required.txt
           gh api graphql \
-            -f query='mutation($id: ID!) { enqueuePullRequest(input: {pullRequestId: $id}) { mergeQueueEntry { id state position } } }' \
-            -F id="$PR_NODE_ID" > enqueue.json
+            -f query='mutation($id: ID!, $head: GitObjectID!) { enqueuePullRequest(input: {pullRequestId: $id, expectedHeadOid: $head}) { mergeQueueEntry { id state position } } }' \
+            -F id="$PR_NODE_ID" -f head="$HEAD_SHA" > enqueue.json
           cat enqueue.json
           echo "Enqueued PR #$PR_NUMBER (lane: $lane) into the merge queue." >> "$GITHUB_STEP_SUMMARY"

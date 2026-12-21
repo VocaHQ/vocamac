@@ -84,6 +84,7 @@ lanes:
       - ".github/scripts/**"
       - ".github/workflows/factory.yml"
       - ".github/workflows/factory-post.yml"
+      - ".github/workflows/factory-assist.yml"
       - ".github/CODEOWNERS"
 
 # Checks that must be green before any lane may merge (enforced by the

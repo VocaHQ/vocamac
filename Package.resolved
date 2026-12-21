@@ -5,8 +5,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/argmaxinc/argmax-oss-swift.git",
       "state" : {
-        "revision" : "1bbc57cb7fe6410248a685b1c5a3c6d56adc2ed4",
-        "version" : "1.1.1"
+        "revision" : "a2e6e622cb6d26dda8df9f3182bd72575432e655",
+        "version" : "1.2.0"
       }
     },
     {
@@ -14,8 +14,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/FluidInference/FluidAudio.git",
       "state" : {
-        "revision" : "e0c6103bc87a88d25276cad491c86e757f58c865",
-        "version" : "0.18.4"
+        "revision" : "7e73ea3099706a21cf06e478c4440d1e9cdd0830",
+        "version" : "0.18.8"
       }
     },
     {
@@ -41,8 +41,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/k2-fsa/sherpa-onnx",
       "state" : {
-        "revision" : "38016c6e0622e90bf417c35e8b47e0eb805af417",
-        "version" : "2.0.3"
+        "revision" : "4d40f91e0ddedf4bc7937aee5a2ca5862785a745",
+        "version" : "2.0.4"
       }
     },
     {

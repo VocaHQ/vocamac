@@ -20,8 +20,9 @@ struct DecodeQuality: Equatable, Sendable {
     /// Largest compression ratio of any segment (higher: more repetitive).
     var compressionRatio: Double
     /// Largest no-speech probability, or nil when the decoder doesn't
-    /// compute one. WhisperKit 1.1 always reports 0 (its `TextDecoder`
-    /// leaves the no-speech probability unimplemented), so it is ignored there.
+    /// compute one. WhisperKit 1.1 always reported 0 (its `TextDecoder`
+    /// left the no-speech probability unimplemented), so 0 is ignored;
+    /// 1.2 computes it.
     var noSpeechProbability: Double?
 
     /// Whisper's thresholds.

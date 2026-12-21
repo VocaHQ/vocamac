@@ -16,6 +16,7 @@ NVIDIA Parakeet TDT models running as CoreML on the Apple Neural Engine (via [Fl
 | **Parakeet 110M** | ~227 MB | ⚡⚡⚡⚡⚡ | English only, smaller download and faster first load |
 | **Nemotron Unified** | ~626 MB | ⚡⚡⚡⚡⚡ | 25 European languages with punctuation and capitals: NVIDIA's multilingual build of Parakeet Unified ([OpenMDW-1.1](https://github.com/OpenMDW/OpenMDW/blob/main/1.1/LICENSE.OpenMDW-1.1)) |
 | **SenseVoice Neural Engine** | ~240 MB | ⚡⚡⚡⚡⚡ | Chinese, Japanese, Korean, Cantonese, English: the SenseVoice model, as CoreML on the Neural Engine, up to 30 s in one pass |
+| **Cohere Transcribe 2.0 Nano** | ~454 MB | ⚡⚡⚡⚡⚡ | The same 14 languages as Cohere Transcribe below, and it detects which one you speak. Cohere's 450M model (released 2026-12-07, [Apache-2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano)) as CoreML on the Neural Engine |
 
 Onboarding suggests **Parakeet Unified** for English (110M where Unified doesn't fit), and **Parakeet v3** for Parakeet's other European languages that have no specialist below, including Spanish, German and French (see [Superseded models](#superseded-models)). On a 45-sentence English set spoken by five macOS voices, scored after normalizing how numbers are written, the Parakeet models made these errors:
 
@@ -80,19 +81,20 @@ Community models via [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). These
 | **GigaAM v4** | ~248 MB | Russian, and English, with punctuation ([MIT](https://github.com/salute-developers/GigaAM)) |
 | **Canary 180M Flash** *(legacy)* | ~207 MB | Kept for anyone who already uses it; no longer listed. Parakeet v3 is faster in Spanish, German and French, and more accurate across the three (French alone was within one error) |
 | **Qwen3 ASR 0.6B** | ~1 GB | Accurate transcription across 30 languages and Chinese dialects |
+| **Rumble-2-Flash** | ~659 MB | 45 languages, including Hindi, Bengali and Cantonese: Reson8's re-training of Qwen3 ASR 0.6B ([Apache-2.0](https://huggingface.co/Reson8/Rumble-2-Flash)). Needs sherpa-onnx 2.0.4, which fixed its prompt |
 | **Cohere Transcribe** | ~2.9 GB | The most accurate model on the set above (1.2 % word error rate, 0.40 s per sentence), in 14 languages: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, Vietnamese. Needs about 4.5 GB of memory and takes about 5 s to load. |
 
 Cohere Transcribe has no language detection: it transcribes in the language chosen in Settings, or English when that is Automatic or a language it doesn't know. It is only suggested to someone who speaks exactly one of its languages.
 
 When the transcription language is Automatic and you list two or more languages that Cohere Transcribe or Canary support (Settings › Language), VocaMac picks one of them for each dictation with Whisper Tiny's language detection on the first 10 seconds, choosing only among your languages. This needs Whisper Tiny on the Mac (it ships with the app) and is skipped for recordings under a second, for the live overlay, and for Process while speaking pieces, which keep the language the model loaded with. The first dictation after the model loads may still use that language while language detection loads.
 
-Not offered yet: Qwen3 ASR 1.7B and Moonshine v2 Small and Medium (including the Moonshine Streaming builds) have no sherpa-onnx release export as of sherpa-onnx 2.0.1 (2026-10-26); only community uploads exist, which VocaMac does not pin to. Moonshine Tiny and Base above are already the v2 builds.
+Not offered yet: Qwen3 ASR 1.7B and Moonshine v2 Small and Medium (including the Moonshine Streaming builds) have no sherpa-onnx release export as of sherpa-onnx 2.0.4 (2026-12-09); only community uploads exist, which VocaMac does not pin to. Moonshine Tiny and Base above are already the v2 builds.
 
 Recordings longer than a model's single-pass limit are split at natural pauses and decoded segment by segment, since these models — unlike Whisper and Parakeet — do not chunk internally.
 
 > **Note:** SenseVoice (both builds), Canary, Cohere Transcribe and Nemotron Unified fix their language when the model loads, so changing the transcription language reloads the active model (Canary and Cohere can still be switched per dictation by the language detection above). Whisper and Parakeet take the language per transcription.
 
-> **Note:** Of these, only Qwen3 ASR takes Dictionary words as a recognition hint. Moonshine, SenseVoice, GigaAM, and Canary have no way to listen for a word, so for them the Dictionary only fixes spellings after transcription: a near-miss of a listed term, or a run of words that sounds exactly like one.
+> **Note:** Of these, only Qwen3 ASR and Rumble-2-Flash take Dictionary words as a recognition hint. Moonshine, SenseVoice, GigaAM, and Canary have no way to listen for a word, so for them the Dictionary only fixes spellings after transcription: a near-miss of a listed term, or a run of words that sounds exactly like one.
 
 ## Superseded models
 
@@ -190,6 +192,13 @@ The new models were also run on the English set (12 sentences in Samantha, Danie
 Whisper Large v3 (Compact) needed 1.78 GB once loaded (0.34 GB in the app plus 1.43 GB wired) and 5 s to load from CoreML's cache; its first load compiled for 76 s. Both are within the app's palettized-Whisper estimates (2.1 GB loaded, 3.5 GB first load), so no hand-set value was needed. It is nearly three times slower than Turbo, so it is offered but never suggested.
 
 Both SenseVoice builds made the same Chinese errors (的 for 得, and 7 for 七, which the scorer does not fold). GigaAM v4 was trained on Russian and English together; the Russian set is too easy to separate the two versions, so the switch rests on equal accuracy here, faster decoding, English support and Sber's reported gains ([GigaAM](https://github.com/salute-developers/GigaAM)).
+
+### Added in late December 2026, not yet measured
+
+Two models were added on 2026-12-21 from their publishers' numbers. Neither has been run on VocaMac's accuracy harness yet, so both are offered in the picker but never suggested, and neither replaces anything.
+
+- **Cohere Transcribe 2.0 Nano** (FluidAudio 0.18.8, `q8`: INT8 encoder and decoder, without the 51 MB word-timestamp head). Cohere reports 5.77 % average WER on the Open ASR Leaderboard's nine English sets against 6.72 % for Cohere Transcribe 03-2026, and 4.51 against 5.33 on 14 FLEURS languages. It decodes verbatim (fillers kept, for VocaMac's own rules and cleanup). With the language set to Automatic or a language it does not speak, it detects the language, which Cohere says is less reliable on clips under 4 s. Unmeasured: its speed on M1 to M3 Neural Engines (one outside test saw 13× real time on an M1 Pro; FluidInference reports 64–85× on an M5 Pro) and its memory on a Mac.
+- **Rumble-2-Flash** (sherpa-onnx 2.0.4, int8). A [TypeWhisper benchmark](https://github.com/TypeWhisper/typewhisper-benchmark/pull/26) on an M5 Pro measured 6.8 % mean WER against Qwen3 ASR 0.6B's 10.1 % over 38 suites, about 1.5× faster; that run used MLX builds, not this ONNX export. Its memory estimate comes from the sherpa-onnx fit (about 1.9 GB), not a measurement.
 
 ### Looked at and not added
 

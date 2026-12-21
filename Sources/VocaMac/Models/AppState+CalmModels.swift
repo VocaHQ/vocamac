@@ -43,7 +43,9 @@ enum CalmModelText {
         case .gigaamV4: return "GigaAM v4"
         case .canary180mFlash: return "Canary 180M"
         case .qwen3Asr06B: return "Qwen3 ASR 0.6B"
+        case .rumble2Flash: return "Rumble-2-Flash"
         case .cohereTranscribe: return "Cohere Transcribe"
+        case .cohereTranscribeNano: return "Cohere Transcribe 2.0 Nano"
         case .customEndpoint: return "Custom endpoint"
         }
     }
@@ -64,7 +66,7 @@ enum CalmModelText {
              .distilLargeV3Compact, .distilLargeV3TurboCompact:
             return "English"
         case .gigaamV3, .gigaamV4: return "Russian"
-        case .senseVoiceNeuralEngine: return "Neural Engine"
+        case .senseVoiceNeuralEngine, .cohereTranscribeNano: return "Neural Engine"
         case .vocaHinglish: return "Hindi + English"
         default: return nil
         }

@@ -28,11 +28,15 @@ final class CalmModelPicksTests: XCTestCase {
 
     /// Small (Compact) and Large v3 (Compact) stay selectable by hand, but no
     /// speaker profile, memory size or priority gets them suggested. Parakeet
-    /// Redux is retired as well.
+    /// Redux is retired as well. Cohere Transcribe 2.0 Nano and
+    /// Rumble-2-Flash wait for a measurement.
     func testModelsExcludedFromSuggestionsAreNeverPicked() {
         let profiles: [[String]] = [["en"], ["de"], ["fr"], ["es"], ["it"], ["en", "de"], ["hi"], ["ja"], ["auto"], []]
         let excluded = ModelSize.excludedFromSuggestions
-        XCTAssertEqual(excluded, [.smallCompact, .parakeetRedux, .largeV3Compact])
+        XCTAssertEqual(
+            excluded,
+            [.smallCompact, .parakeetRedux, .largeV3Compact, .cohereTranscribeNano, .rumble2Flash]
+        )
         for languages in profiles {
             for memoryGB in [8, 16, 64, nil] as [Int?] {
                 let eligible = CalmModelPicks.eligibleSpeechModels(

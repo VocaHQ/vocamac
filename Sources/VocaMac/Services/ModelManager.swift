@@ -332,9 +332,9 @@ final class ModelManager: @unchecked Sendable {
             return "vocahq_voca-hinglish_820MB"
         case .parakeetUltra, .parakeetV3, .parakeetRedux, .parakeetV2, .parakeetUnified, .parakeetTdtCtc110m,
              .nemotronUnified,
-             .senseVoiceNeuralEngine, .appleSpeech,
+             .senseVoiceNeuralEngine, .cohereTranscribeNano, .appleSpeech,
              .moonshineTiny, .moonshineBase, .senseVoiceSmall, .gigaamV3, .gigaamV4, .canary180mFlash,
-             .qwen3Asr06B, .cohereTranscribe, .customEndpoint:
+             .qwen3Asr06B, .rumble2Flash, .cohereTranscribe, .customEndpoint:
             // Not WhisperKit models — identified by their raw value.
             return size.rawValue
         }

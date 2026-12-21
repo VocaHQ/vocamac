@@ -37,6 +37,7 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
     case parakeetTdtCtc110m           = "parakeet-tdt-ctc-110m"
     case nemotronUnified              = "nemotron-unified-asr-0.6b"
     case senseVoiceNeuralEngine       = "sensevoice-small-coreml"
+    case cohereTranscribeNano         = "cohere-transcribe-2.0-nano"
 
     // Apple Speech (macOS 26+ system engine)
     case appleSpeech                  = "apple-speech"
@@ -49,6 +50,7 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
     case gigaamV4                     = "gigaam-v4-ru-en"
     case canary180mFlash              = "canary-180m-flash"
     case qwen3Asr06B                  = "qwen3-asr-0.6b"
+    case rumble2Flash                 = "rumble-2-flash"
     case cohereTranscribe             = "cohere-transcribe-14-lang"
 
     // Remote endpoint (no on-device model)
@@ -60,12 +62,12 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
     var engine: TranscriptionEngine {
         switch self {
         case .parakeetUltra, .parakeetV3, .parakeetRedux, .parakeetV2, .parakeetUnified, .parakeetTdtCtc110m,
-             .nemotronUnified, .senseVoiceNeuralEngine:
+             .nemotronUnified, .senseVoiceNeuralEngine, .cohereTranscribeNano:
             return .parakeet
         case .appleSpeech:
             return .appleSpeech
         case .moonshineTiny, .moonshineBase, .senseVoiceSmall, .gigaamV3, .gigaamV4, .canary180mFlash,
-             .qwen3Asr06B, .cohereTranscribe:
+             .qwen3Asr06B, .rumble2Flash, .cohereTranscribe:
             return .sherpaOnnx
         case .customEndpoint:
             return .customEndpoint
@@ -213,7 +215,9 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         .senseVoiceNeuralEngine,
         .gigaamV4,
         .qwen3Asr06B,
+        .rumble2Flash,
         .cohereTranscribe,
+        .cohereTranscribeNano,
         .customEndpoint,
     ]
 
@@ -278,10 +282,16 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
     /// cache against v3's 0.3 s. Their only win is the smaller download,
     /// which the memory-based picks would otherwise mistake for "lightest".
     ///
+    /// Cohere Transcribe 2.0 Nano and Rumble-2-Flash were added in
+    /// 2026-12 on their publishers' numbers, before any run on VocaMac's
+    /// accuracy harness: offered, not suggested, until they are measured.
+    ///
     /// Whisper Large v3 (Compact) is the real Large v3, which translates,
     /// but decodes with 32 decoder layers against Turbo's 4: it is for
     /// someone who asks for it, not a default.
-    static let excludedFromSuggestions: Set<ModelSize> = [.smallCompact, .parakeetRedux, .largeV3Compact]
+    static let excludedFromSuggestions: Set<ModelSize> = [
+        .smallCompact, .parakeetRedux, .largeV3Compact, .cohereTranscribeNano, .rumble2Flash,
+    ]
 
     /// Whether onboarding and the Settings picks may suggest this model.
     var isSuggestible: Bool {
@@ -322,7 +332,9 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         case .gigaamV4:                  return "GigaAM v4 (Russian)"
         case .canary180mFlash:           return "Canary 180M (EN/ES/DE/FR)"
         case .qwen3Asr06B:               return "Qwen3 ASR 0.6B (30 Languages)"
+        case .rumble2Flash:              return "Rumble-2-Flash (45 Languages)"
         case .cohereTranscribe:          return "Cohere Transcribe (14 Languages)"
+        case .cohereTranscribeNano:      return "Cohere Transcribe 2.0 Nano (14 Languages)"
         case .customEndpoint:            return "Custom Endpoint"
         }
     }
@@ -375,11 +387,16 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         // int8 encoder, preprocessor and vocabulary from
         // FluidInference/sensevoice-small-coreml.
         case .senseVoiceNeuralEngine:    return 239_913_642
+        // INT8 v3 encoder, INT8 v5 decoder, cross-attention model and vocab
+        // from FluidInference/cohere-transcribe-2.0-nano-coreml/q8, without
+        // the word-timestamp head.
+        case .cohereTranscribeNano:      return 454_448_193
         case .gigaamV3:                  return 225_266_401
         case .gigaamV4:                  return 247_778_514
         case .canary180mFlash:           return 207_476_042
         case .qwen3Asr06B:               return 1_000_089_677
         case .cohereTranscribe:          return 2_889_366_679
+        case .rumble2Flash:              return 658_705_091
         }
     }
 
@@ -477,6 +494,8 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         case .gigaamV4:                  return 3
         case .canary180mFlash:           return 4
         case .qwen3Asr06B:               return 4
+        case .rumble2Flash:              return 3
+        case .cohereTranscribeNano:      return 1
         case .cohereTranscribe:          return 5
         case .customEndpoint:            return 1
         }
@@ -516,6 +535,8 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         case .gigaamV4:                  return "Excellent"
         case .canary180mFlash:           return "Great"
         case .qwen3Asr06B:               return "Excellent"
+        case .rumble2Flash:              return "Excellent"
+        case .cohereTranscribeNano:      return "Excellent"
         case .cohereTranscribe:          return "Best"
         case .customEndpoint:            return "Varies"
         }

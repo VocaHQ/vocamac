@@ -39,6 +39,18 @@ extension ModelSize {
         "tr", "vi", "yue", "zh",
     ]
 
+    /// The 45 languages Rumble-2-Flash's model card lists.
+    static let rumble2FlashLanguages: Set<String> = [
+        "af", "ar", "bn", "bs", "ca", "ceb", "cs", "da", "de", "el", "en", "es", "eu", "fa", "fi",
+        "fil", "fr", "hi", "hr", "hu", "id", "is", "it", "ja", "ko", "lt", "lv", "mk", "ms", "mt",
+        "nb", "nl", "pl", "pt", "ro", "ru", "sq", "sr", "sv", "th", "tr", "uk", "vi", "yue", "zh",
+    ]
+
+    /// The 14 languages Cohere Transcribe 2.0 Nano speaks.
+    static let cohereTranscribeNanoLanguages: Set<String> = [
+        "ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh",
+    ]
+
     /// Languages this model transcribes.
     var languageCoverage: ModelLanguageCoverage {
         switch self {
@@ -74,6 +86,10 @@ extension ModelSize {
             return .only(["en", "es", "de", "fr"])
         case .qwen3Asr06B:
             return .only(Self.qwen3AsrLanguages)
+        case .rumble2Flash:
+            return .only(Self.rumble2FlashLanguages)
+        case .cohereTranscribeNano:
+            return .only(Self.cohereTranscribeNanoLanguages)
         case .cohereTranscribe:
             if case .cohereTranscribe(_, _, let languages)? = SherpaModelCatalog.spec(for: self)?.kind {
                 return .only(languages)
@@ -169,6 +185,8 @@ extension ModelSize {
         case .gigaamV4:                  return "A Russian specialist that also understands English, with punctuation."
         case .canary180mFlash:           return "Kept for older settings. Parakeet v3 is faster in Spanish, German and French, and more accurate across the three."
         case .qwen3Asr06B:               return "30 languages, including Hindi, Arabic, and Thai."
+        case .rumble2Flash:              return "45 languages, including Hindi and Bengali. A smaller retrained Qwen3 ASR."
+        case .cohereTranscribeNano:      return "Cohere's newest model on the Neural Engine: 14 languages, and it detects which one you speak."
         case .cohereTranscribe:          return "14 languages, one at a time, and the most accurate model in VocaMac's tests. Large, and runs on the CPU."
         case .customEndpoint:            return "Your Whisper-compatible server — dictation goes to it over the network."
         }

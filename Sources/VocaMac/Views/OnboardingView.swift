@@ -567,12 +567,10 @@ struct PermissionHelpCard: View {
     @State private var relaunchFailed = false
 
     var body: some View {
+        let dragDestination = dragDestinations.joined(separator: " or ")
         VStack(alignment: .leading, spacing: 12) {
-            // Every permission is on and only the hotkey waits on a reopen,
-            // so the list already has VocaMac in it.
-            if appState.permissionsAwaitingGrant,
-               AccessibilityPrivacySettings.current != .protectionOverride || appState.accessibilityPermission == .granted {
-                dragToAddRow
+            if !dragDestination.isEmpty {
+                dragToAddRow(destination: dragDestination)
                 Divider()
             }
             relaunchRow
@@ -582,20 +580,33 @@ struct PermissionHelpCard: View {
         .accessibilityElement(children: .contain)
     }
 
-    private var dragToAddRow: some View {
+    private var dragDestinations: [String] {
+        let awaiting = appState.permissionManager.awaitingPermissionGrants
+        let settings = AccessibilityPrivacySettings.current
+        var destinations: [String] = []
+        if awaiting.contains(.accessibility), settings != .protectionOverride {
+            destinations.append(settings.title)
+        }
+        if awaiting.contains(.inputMonitoring) {
+            destinations.append("Input Monitoring")
+        }
+        return destinations
+    }
+
+    private func dragToAddRow(destination: String) -> some View {
         HStack(alignment: .center, spacing: 12) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath))
                 .resizable()
                 .frame(width: 34, height: 34)
                 .onDrag { NSItemProvider(object: Bundle.main.bundleURL as NSURL) }
-                .help("Drag into the Accessibility or Input Monitoring list in System Settings")
+                .help("Drag into the \(destination) list in System Settings")
                 .accessibilityLabel("VocaMac app icon")
                 .accessibilityHint("Drag into the list in System Settings")
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("Don't see VocaMac in the list?")
                     .font(.system(size: 13.5, weight: .semibold))
-                Text("Drag this icon into the list in System Settings, then switch it on.")
+                Text("Drag this icon into the \(destination) list in System Settings, then switch it on.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

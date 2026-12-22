@@ -270,6 +270,17 @@ final class CleanupStageTests: XCTestCase {
 @MainActor
 final class AppStateDictationFeedbackTests: XCTestCase {
 
+    func testAccessibilityFixOpensSettingsWhenAccessIsAlreadyGranted() {
+        let (appState, mocks) = AppState.makeTestState()
+        mocks.permissionManager.accessibilityPermission = .granted
+
+        appState.performErrorFix(.openAccessibilityPrivacy) { _ in
+            XCTFail("Accessibility should open System Settings")
+        }
+
+        XCTAssertEqual(mocks.permissionManager.openAccessibilitySettingsCallCount, 1)
+    }
+
     func testAFailedStartKeepsItsFixInTheMenu() async {
         let (appState, mocks) = AppState.makeTestState()
         mocks.permissionManager.micPermission = .denied

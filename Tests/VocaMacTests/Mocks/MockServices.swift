@@ -306,7 +306,7 @@ final class MockPermissionManager: ObservableObject, PermissionManaging {
     @Published var accessibilityPermission: PermissionStatus = .granted
     @Published var inputMonitoringPermission: PermissionStatus = .granted
     @Published var mayNeedRelaunch = false
-    @Published var isAwaitingGrant = false
+    @Published var awaitingPermissionGrants: Set<RelaunchablePermission> = []
     var returnsToOnboardingAfterGrant = false
     var onAllPermissionsGranted: (() -> Void)?
 
@@ -315,6 +315,7 @@ final class MockPermissionManager: ObservableObject, PermissionManaging {
     var stopPollingCallCount = 0
     var requestMicPermissionCallCount = 0
     var openMicSettingsCallCount = 0
+    var openAccessibilitySettingsCallCount = 0
     var requestAccessibilityCallCount = 0
     var requestInputMonitoringCallCount = 0
 
@@ -346,6 +347,10 @@ final class MockPermissionManager: ObservableObject, PermissionManaging {
 
     func openMicrophoneSettings() {
         openMicSettingsCallCount += 1
+    }
+
+    func openAccessibilitySettings() {
+        openAccessibilitySettingsCallCount += 1
     }
 
     func requestAccessibilityPermission() {

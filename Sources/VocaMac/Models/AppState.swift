@@ -384,7 +384,7 @@ final class AppState: ObservableObject {
     /// Quitting and reopening may get a permission through; see `PermissionManager.mayNeedRelaunch`.
     var permissionsMayNeedRelaunch: Bool { permissionManager.mayNeedRelaunch }
     /// A permission the user went to System Settings for is still off.
-    var permissionsAwaitingGrant: Bool { permissionManager.isAwaitingGrant }
+    var permissionsAwaitingGrant: Bool { !permissionManager.awaitingPermissionGrants.isEmpty }
     /// Quit and reopen VocaMac; see `AppRelauncher`. `false` when the new
     /// instance couldn't be started and this one keeps running.
     @discardableResult

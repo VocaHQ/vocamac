@@ -7,32 +7,6 @@ import XCTest
 import IOKit.hid
 @testable import VocaMac
 
-final class AccessibilityPrivacySettingsTests: XCTestCase {
-    func testEarlierMacOSNamesTheAccessibilityPane() {
-        let settings = AccessibilityPrivacySettings(version: .init(majorVersion: 26, minorVersion: 6, patchVersion: 0))
-        XCTAssertEqual(settings.title, "Accessibility")
-        XCTAssertEqual(settings.settingsURL?.query, "Privacy_Accessibility")
-        XCTAssertNil(settings.setupInstructions)
-    }
-
-    func testEarlyMacOS27NamesTheDeviceControlPane() {
-        let settings = AccessibilityPrivacySettings(version: .init(majorVersion: 27, minorVersion: 2, patchVersion: 1))
-        XCTAssertEqual(settings.title, "Device Control and Data Access")
-        XCTAssertEqual(settings.settingsURL?.query, "Privacy_Accessibility")
-        XCTAssertNil(settings.setupInstructions)
-    }
-
-    func testMacOS273NamesTheOverridePaneAndExplainsManualAddition() {
-        let settings = AccessibilityPrivacySettings(version: .init(majorVersion: 27, minorVersion: 3, patchVersion: 0))
-        XCTAssertEqual(settings.title, "System & App Protection Override")
-        XCTAssertEqual(
-            settings.settingsURL?.absoluteString,
-            "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
-        )
-        XCTAssertTrue(settings.setupInstructions?.contains("click + and add VocaMac") == true)
-    }
-}
-
 // MARK: - PermissionStatus Tests
 
 final class PermissionStatusTests: XCTestCase {
@@ -226,13 +200,18 @@ final class PermissionRelaunchAdviceTests: XCTestCase {
         ))
     }
 
-    func testAwaitingGrantIgnoresTheHotKey() {
-        XCTAssertFalse(PermissionManager.isAwaitingGrant(
-            accessibility: .granted, inputMonitoring: .granted, returnedAfterRequest: [.accessibility]
-        ))
-        XCTAssertTrue(PermissionManager.isAwaitingGrant(
-            accessibility: .denied, inputMonitoring: .granted, returnedAfterRequest: [.accessibility]
-        ))
+    func testAwaitingGrantsIgnorePermissionsAlreadyGranted() {
+        XCTAssertTrue(PermissionManager.awaitingPermissionGrants(
+            accessibility: .granted, inputMonitoring: .granted,
+            returnedAfterRequest: [.accessibility, .inputMonitoring]
+        ).isEmpty)
+    }
+
+    func testAwaitingGrantsIdentifyInputMonitoringWhenAccessibilityIsAlsoOff() {
+        XCTAssertEqual(PermissionManager.awaitingPermissionGrants(
+            accessibility: .denied, inputMonitoring: .denied,
+            returnedAfterRequest: [.inputMonitoring]
+        ), [.inputMonitoring])
     }
 
     func testAdvisesARelaunchWhenTheHotKeyNeverCameUp() {

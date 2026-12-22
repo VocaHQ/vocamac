@@ -79,12 +79,7 @@ extension AppState {
         case .openMicrophonePrivacy:
             requestMicrophonePermission()
         case .openAccessibilityPrivacy:
-            if AccessibilityPrivacySettings.current == .protectionOverride {
-                requestAccessibilityPermission()
-            } else {
-                AccessibilityPrivacySettings.current.openSettings()
-                startPermissionPolling()
-            }
+            permissionManager.openAccessibilitySettings()
         }
     }
 

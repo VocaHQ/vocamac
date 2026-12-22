@@ -28,8 +28,9 @@ enum AccessibilityPrivacySettings {
 
     var setupInstructions: String? {
         guard self == .protectionOverride else { return nil }
-        return "In System Settings → Privacy & Security → \(title), click + and add VocaMac. "
-            + "If it isn’t under Recently Requested, use Choose App to find it in Applications."
+        return "In System Settings → Privacy & Security → \(title), check for VocaMac. "
+            + "If it’s missing, click + and select VocaMac under Recently Requested or use Choose App. "
+            + "If its access is already enabled, quit and reopen VocaMac."
     }
 
     var settingsURL: URL? {

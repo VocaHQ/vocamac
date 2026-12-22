@@ -889,7 +889,7 @@ struct MenuBarView: View {
             if appState.accessibilityPermission != .granted {
                 MenuPanelRowDivider()
                 permissionRow(
-                    title: "Accessibility",
+                    title: AccessibilityPrivacySettings.current.title,
                     detail: "Needed for global hotkeys and typing text.",
                     systemImage: "accessibility",
                     isDenied: appState.accessibilityPermission == .denied,

@@ -31,7 +31,11 @@ struct CalmAdvancedSettings: View {
                         request: appState.requestMicrophonePermission
                     )
                     permissionRow(
-                        "Accessibility", purpose: "To type into other apps", status: appState.accessibilityPermission,
+                        AccessibilityPrivacySettings.current.title,
+                        purpose: appState.accessibilityPermission != .granted
+                            ? AccessibilityPrivacySettings.current.setupInstructions ?? "To type into other apps"
+                            : "To type into other apps",
+                        status: appState.accessibilityPermission,
                         request: appState.requestAccessibilityPermission
                     )
                     permissionRow(

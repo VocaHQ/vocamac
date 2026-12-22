@@ -487,7 +487,7 @@ struct PermissionsStep: View {
 
                 OnboardingPermissionRow(
                     icon: "hand.raised.fill",
-                    name: "Accessibility",
+                    name: AccessibilityPrivacySettings.current.title,
                     description: "Insert your words into the app you are using",
                     status: appState.accessibilityPermission,
                     action: { appState.requestAccessibilityPermission() }
@@ -536,7 +536,7 @@ struct PermissionsStep: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
-            Text("After enabling VocaMac in System Settings → Privacy & Security, return here. Permission status refreshes automatically.")
+            Text(accessibilitySetupHint)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -545,6 +545,14 @@ struct PermissionsStep: View {
                 .riseIn(delay: 0.7)
         }
         .padding(16)
+    }
+
+    private var accessibilitySetupHint: String {
+        if appState.accessibilityPermission != .granted,
+           let instructions = AccessibilityPrivacySettings.current.setupInstructions {
+            return instructions
+        }
+        return "After enabling VocaMac in System Settings → Privacy & Security, return here. Permission status refreshes automatically."
     }
 }
 
@@ -562,7 +570,8 @@ struct PermissionHelpCard: View {
         VStack(alignment: .leading, spacing: 12) {
             // Every permission is on and only the hotkey waits on a reopen,
             // so the list already has VocaMac in it.
-            if appState.permissionsAwaitingGrant {
+            if appState.permissionsAwaitingGrant,
+               AccessibilityPrivacySettings.current != .protectionOverride || appState.accessibilityPermission == .granted {
                 dragToAddRow
                 Divider()
             }

@@ -389,7 +389,11 @@ final class PermissionManager: ObservableObject {
     /// Prompt the user to grant Accessibility permission.
     func requestAccessibilityPermission() {
         noteRequested(.accessibility)
-        _ = HotKeyManager.checkAccessibilityPermission(prompt: true)
+        let settings = AccessibilityPrivacySettings.current
+        let isTrusted = hotKeyManager.checkAccessibilityPermission(prompt: true)
+        if !isTrusted && settings == .protectionOverride {
+            settings.openSettings()
+        }
         startPermissionPolling()
     }
 

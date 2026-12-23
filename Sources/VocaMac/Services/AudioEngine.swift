@@ -238,7 +238,8 @@ final class AudioEngine: @unchecked Sendable {
     /// emptied, and its samples (often the end of the last word) would be
     /// lost. Counted before the phase is read, so once the stop has set the
     /// phase and seen zero, any later callback sees the stopped phase.
-    private let buffersInFlight = OSAllocatedUnfairLock(initialState: 0)
+    /// Not private so tests can stand in for a callback.
+    let buffersInFlight = OSAllocatedUnfairLock(initialState: 0)
     private var configuredInputDeviceID: AudioDeviceID?
     /// The engine's I/O unit had its output side turned off to record from a
     /// chosen microphone (`makeInputOnly`). Following the system input needs
@@ -741,6 +742,9 @@ final class AudioEngine: @unchecked Sendable {
         lifecycleQueue.sync {
             guard !self._isCurrentlyRecording else { return true }
 
+            // Before anything can fail: a start that never records must not
+            // leave an interrupted recording's audio for its own stop.
+            self.clearAudioBuffer()
             self.setIsPreparingRecording(true)
             // Cleared on both ends so a cancel can only ever apply to the start
             // it was meant for: on entry against one that landed with no start in
@@ -938,6 +942,7 @@ final class AudioEngine: @unchecked Sendable {
             guard _isCurrentlyRecording else {
                 guard holdsInterruptedAudio else { return [] }
                 holdsInterruptedAudio = false
+                _ = waitForBuffersInFlight()
                 return capturedSamplesAndResetBuffer()
             }
 

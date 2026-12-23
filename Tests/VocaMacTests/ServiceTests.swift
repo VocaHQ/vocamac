@@ -1622,6 +1622,20 @@ final class AudioEngineDeviceChangeTests: XCTestCase {
         XCTAssertEqual(engine.stopRecording(), [], "A reset drops it")
     }
 
+    func testStopAfterALostRouteWaitsForABufferStillBeingConverted() {
+        let engine = AudioEngine()
+        engine.capturedAudio.withLock { $0 = [0.1] }
+        engine.buffersInFlight.withLock { $0 += 1 }
+        engine.endInterruptedRecording()
+        let captured = engine.capturedAudio
+        let inFlight = engine.buffersInFlight
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.03) {
+            captured.withLock { $0.append(0.2) }
+            inFlight.withLock { $0 -= 1 }
+        }
+        XCTAssertEqual(engine.stopRecording(), [0.1, 0.2])
+    }
+
     func testForceResetSimulatesDeviceChangeRecovery() throws {
         try skipWithoutRealAudioInput()
         let engine = AudioEngine()

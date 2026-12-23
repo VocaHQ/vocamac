@@ -1533,11 +1533,12 @@ extension AppState {
     /// still delivered.
     ///
     /// A recording already ending keeps going too: the engine still hands
-    /// its stop what was captured before the change. False when a running
-    /// recording was interrupted, or there was nothing to handle.
+    /// its stop what was captured before the change. The notice can also
+    /// arrive after that stop, with the audio already being transcribed.
+    /// False only when a running recording was interrupted.
     func handledDeviceChangeWithoutRecovery() -> Bool {
         if isStoppingAudio { return true }
-        guard let early = earlyCapture, !isRecording else { return false }
+        guard let early = earlyCapture, !isRecording else { return !isCapturingAudio }
         // It is closing, or closed, and its audio outlives the device.
         if early.heldAudio != nil { return true }
         VocaLogger.warning(.appState, "Audio device changed — dropping the microphone opened early")

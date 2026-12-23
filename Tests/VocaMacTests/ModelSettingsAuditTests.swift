@@ -315,6 +315,21 @@ final class ModelSettingsAuditTests: XCTestCase {
         }
     }
 
+    func testADeviceChangeNoticeAfterTheStopStillDeliversTheDictation() async {
+        let (appState, mocks) = AppState.makeTestState()
+        mocks.audioEngine.stopRecordingResult = [Float](repeating: 0.2, count: 8_000)
+        mocks.transcriber.transcribeDelayNanoseconds = 100_000_000
+        await appState.startRecording()
+        let stop = Task { await appState.stopRecordingAndTranscribe() }
+        await waitUntil { mocks.transcriber.lastTranscribedAudioData != nil }
+        XCTAssertTrue(appState.isTranscribing)
+
+        mocks.audioEngine.onAudioDeviceChanged?()
+        await stop.value
+        XCTAssertEqual(mocks.textInjector.injectCallCount, 1)
+        XCTAssertFalse(appState.isTranscribing)
+    }
+
     // MARK: - Paused at the wrong moment
 
     func testReloadKeepsAModelTheUserChoseAnyway() async {

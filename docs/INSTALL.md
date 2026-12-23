@@ -33,6 +33,12 @@ More in the [Homebrew guide](HOMEBREW.md).
 2. Open it and drag VocaMac to Applications.
 3. Open VocaMac and grant **Microphone**, **Accessibility**, and **Input Monitoring** when asked.
 
+On macOS 27.0–27.2, the Accessibility permission is listed under **Device Control and Data Access**.
+On macOS 27.3 or later, go to **System Settings → Privacy & Security → System & App Protection Override**,
+click **+**, and add **VocaMac** from Recently Requested or from Applications. When macOS asks, choose
+to override (or bypass) system protections rather than **Choose Apps**, which limits VocaMac to the apps you pick.
+Review the access macOS describes before confirming. Quit and reopen VocaMac if the grant still shows as off.
+
 VocaMac checks for updates itself and can install them for you (**Settings → About → Check for Updates**).
 
 ## Nightly builds

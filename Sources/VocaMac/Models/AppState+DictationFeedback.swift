@@ -5,7 +5,6 @@
 // which stage it is in, the error the menu keeps until dismissed, and the
 // overlay's own Stop and Cancel buttons.
 
-import AppKit
 import Foundation
 
 extension AppState {
@@ -80,10 +79,7 @@ extension AppState {
         case .openMicrophonePrivacy:
             requestMicrophonePermission()
         case .openAccessibilityPrivacy:
-            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                NSWorkspace.shared.open(url)
-            }
-            startPermissionPolling()
+            permissionManager.openAccessibilitySettings()
         }
     }
 

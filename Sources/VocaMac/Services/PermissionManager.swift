@@ -174,29 +174,28 @@ final class PermissionManager: ObservableObject {
         returnedAfterRequest: Set<RelaunchablePermission>,
         hotKeyStuckAfterGrant: Bool
     ) -> Bool {
-        hotKeyStuckAfterGrant || isAwaitingGrant(
+        hotKeyStuckAfterGrant || !awaitingPermissionGrants(
             accessibility: accessibility,
             inputMonitoring: inputMonitoring,
             returnedAfterRequest: returnedAfterRequest
-        )
+        ).isEmpty
     }
 
-    /// Whether a permission the user went off to grant and came back from
-    /// still reads as off.
-    var isAwaitingGrant: Bool {
-        Self.isAwaitingGrant(
+    /// Permissions that still read as off after the user returned from Settings.
+    var awaitingPermissionGrants: Set<RelaunchablePermission> {
+        Self.awaitingPermissionGrants(
             accessibility: accessibilityPermission,
             inputMonitoring: inputMonitoringPermission,
             returnedAfterRequest: returnedAfterRequest
         )
     }
 
-    static func isAwaitingGrant(
+    static func awaitingPermissionGrants(
         accessibility: PermissionStatus,
         inputMonitoring: PermissionStatus,
         returnedAfterRequest: Set<RelaunchablePermission>
-    ) -> Bool {
-        returnedAfterRequest.contains { permission in
+    ) -> Set<RelaunchablePermission> {
+        returnedAfterRequest.filter { permission in
             switch permission {
             case .accessibility: return accessibility != .granted
             case .inputMonitoring: return inputMonitoring != .granted
@@ -388,9 +387,27 @@ final class PermissionManager: ObservableObject {
 
     /// Prompt the user to grant Accessibility permission.
     func requestAccessibilityPermission() {
-        noteRequested(.accessibility)
-        _ = HotKeyManager.checkAccessibilityPermission(prompt: true)
+        if AccessibilityPrivacySettings.current == .protectionOverride {
+            openAccessibilitySettings()
+            return
+        }
+        requestAccessibilityTrust()
         startPermissionPolling()
+    }
+
+    /// Open the pane even if the user granted access after an error notice appeared.
+    func openAccessibilitySettings() {
+        let settings = AccessibilityPrivacySettings.current
+        if settings == .protectionOverride && !hotKeyManager.checkAccessibilityPermission(prompt: false) {
+            requestAccessibilityTrust()
+        }
+        settings.openSettings()
+        startPermissionPolling()
+    }
+
+    private func requestAccessibilityTrust() {
+        noteRequested(.accessibility)
+        _ = hotKeyManager.checkAccessibilityPermission(prompt: true)
     }
 
     /// What asking for Input Monitoring does.

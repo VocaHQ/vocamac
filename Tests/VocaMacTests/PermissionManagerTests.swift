@@ -200,13 +200,18 @@ final class PermissionRelaunchAdviceTests: XCTestCase {
         ))
     }
 
-    func testAwaitingGrantIgnoresTheHotKey() {
-        XCTAssertFalse(PermissionManager.isAwaitingGrant(
-            accessibility: .granted, inputMonitoring: .granted, returnedAfterRequest: [.accessibility]
-        ))
-        XCTAssertTrue(PermissionManager.isAwaitingGrant(
-            accessibility: .denied, inputMonitoring: .granted, returnedAfterRequest: [.accessibility]
-        ))
+    func testAwaitingGrantsIgnorePermissionsAlreadyGranted() {
+        XCTAssertTrue(PermissionManager.awaitingPermissionGrants(
+            accessibility: .granted, inputMonitoring: .granted,
+            returnedAfterRequest: [.accessibility, .inputMonitoring]
+        ).isEmpty)
+    }
+
+    func testAwaitingGrantsIdentifyInputMonitoringWhenAccessibilityIsAlsoOff() {
+        XCTAssertEqual(PermissionManager.awaitingPermissionGrants(
+            accessibility: .denied, inputMonitoring: .denied,
+            returnedAfterRequest: [.inputMonitoring]
+        ), [.inputMonitoring])
     }
 
     func testAdvisesARelaunchWhenTheHotKeyNeverCameUp() {

@@ -154,7 +154,7 @@ protocol PermissionManaging: AnyObject {
     var inputMonitoringPermission: PermissionStatus { get set }
     var allPermissionsGranted: Bool { get }
     var mayNeedRelaunch: Bool { get }
-    var isAwaitingGrant: Bool { get }
+    var awaitingPermissionGrants: Set<RelaunchablePermission> { get }
     var returnsToOnboardingAfterGrant: Bool { get set }
     var onAllPermissionsGranted: (() -> Void)? { get set }
 
@@ -165,6 +165,7 @@ protocol PermissionManaging: AnyObject {
     func stopPermissionPolling()
     func requestMicrophonePermission()
     func openMicrophoneSettings()
+    func openAccessibilitySettings()
     func requestAccessibilityPermission()
     func requestInputMonitoringPermission()
 }

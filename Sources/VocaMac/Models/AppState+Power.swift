@@ -173,8 +173,16 @@ extension AppState {
     /// reloads the speech model (audio is captured while it loads). Nothing
     /// is unloaded mid-dictation or mid-edit: that would fail it, and the
     /// memory comes back moments later anyway.
+    ///
+    /// With "Unload models when idle" off, the user asked for the models to
+    /// stay loaded, so nothing is unloaded here either: to them it is the
+    /// same unload, whatever set it off.
     func handleMemoryPressure(_ level: MemoryPressureMonitor.Level) async {
         guard !isAutoPaused, activeCommandEngine == nil else { return }
+        guard modelKeepAliveEnabled else {
+            VocaLogger.info(.appState, "Memory pressure (\(level.rawValue)): keeping the models, idle unload is off")
+            return
+        }
         let commandSlotLoaded = commandModelSlot?.isLoaded ?? false
         guard transcriber.isModelLoaded || transcriptCleanup.isLoaded || commandSlotLoaded else { return }
         if appStatus != .idle || isCapturingAudio || isTranscribing || isLoadingModelForRecording {

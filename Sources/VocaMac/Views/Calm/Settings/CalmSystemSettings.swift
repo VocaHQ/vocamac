@@ -152,7 +152,7 @@ struct CalmSystemSettings: View {
                         .settingsTarget("auto-pause")
                     CalmToggleRow(
                         "Unload models when idle",
-                        description: "Frees memory, Smart Cleanup’s model too. The next dictation starts a little later.",
+                        description: "Frees memory, Smart Cleanup’s model too, sooner if your Mac runs low. The next dictation starts a little later.",
                         isOn: $appState.modelKeepAliveEnabled
                     )
                     .settingsTarget("idle-unload")

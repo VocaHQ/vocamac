@@ -43,6 +43,26 @@ final class MemoryFootprintTests: XCTestCase {
         XCTAssertEqual(slot.unloadCallCount, 1)
     }
 
+    func testPressureKeepsEveryModelWhenIdleUnloadIsOff() async {
+        let key = PreferenceKey.modelKeepAliveEnabled
+        let saved = TestDefaults.store.object(forKey: key)
+        defer { TestDefaults.store.set(saved, forKey: key) }
+        let cleanup = MockTranscriptCleanup()
+        cleanup.isLoaded = true
+        let slot = MockTranscriptCleanup()
+        slot.isLoaded = true
+        let (appState, mocks) = AppState.makeTestState(transcriptCleanup: cleanup, commandModelSlot: slot)
+        appState.modelKeepAliveEnabled = false
+
+        await appState.handleMemoryPressure(.warning)
+        await appState.handleMemoryPressure(.critical)
+
+        XCTAssertEqual(mocks.transcriber.unloadCallCount, 0, "The user turned unloading off")
+        XCTAssertEqual(cleanup.unloadCallCount, 0)
+        XCTAssertEqual(slot.unloadCallCount, 0)
+        XCTAssertNil(appState.lastModelUnloadReason)
+    }
+
     func testPressureDuringADictationKeepsTheModel() async {
         let (appState, mocks) = AppState.makeTestState()
 

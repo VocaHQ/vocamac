@@ -31,6 +31,7 @@ final class AccessibilityPrivacySettingsTests: XCTestCase {
         )
         let instructions = try XCTUnwrap(settings.setupInstructions)
         XCTAssertTrue(instructions.contains("If it’s missing, click +"))
+        XCTAssertTrue(instructions.contains("choose to override (or bypass) system protections"))
         XCTAssertTrue(instructions.contains("If its access is already enabled, quit and reopen VocaMac."))
     }
 }

@@ -30,6 +30,7 @@ enum AccessibilityPrivacySettings {
         guard self == .protectionOverride else { return nil }
         return "In System Settings → Privacy & Security → \(title), check for VocaMac. "
             + "If it’s missing, click + and select VocaMac under Recently Requested or use Choose App. "
+            + "When macOS asks, choose to override (or bypass) system protections, not Choose Apps. "
             + "If its access is already enabled, quit and reopen VocaMac."
     }
 

@@ -249,6 +249,72 @@ final class ModelSettingsAuditTests: XCTestCase {
         await start.value
     }
 
+    /// A dictation that ended during the model load with its last Bluetooth
+    /// buffer still on the way, so its microphone is about to close.
+    private func makeClosingEarlyCapture() async -> (AppState, TestMocks, StepGate, Task<Void, Never>) {
+        let modelManager = MockModelManager()
+        modelManager.downloadedModels = [.tiny]
+        let transcriber = MockWhisperService()
+        transcriber.loadedModelName = nil
+        transcriber.isModelLoaded = false
+        let gate = StepGate()
+        transcriber.loadGate = gate
+        let (appState, mocks) = AppState.makeTestState(modelManager: modelManager, transcriber: transcriber)
+        appState.selectedModelSize = ModelSize.tiny.rawValue
+        let uptime = OSAllocatedUnfairLock(initialState: TimeInterval(0))
+        appState.captureClock = { uptime.withLock { $0 } }
+        mocks.audioEngine.stopRecordingResult = [Float](repeating: 0.2, count: 8_000)
+
+        let start = Task { await appState.startRecording() }
+        let reachedGate = await gate.waitUntilReached()
+        XCTAssertTrue(reachedGate)
+        await waitUntil { mocks.audioEngine.isCurrentlyRecording && mocks.audioEngine.onAudioSamples != nil }
+        mocks.audioEngine.onAudioSamples?([Float](repeating: 0.2, count: 8_000), 0)
+        uptime.withLock { $0 = 0.4 }
+        await appState.stopRecordingAndTranscribe()
+        XCTAssertTrue(mocks.audioEngine.isCurrentlyRecording, "Still waiting for the last buffer")
+        return (appState, mocks, gate, start)
+    }
+
+    func testCancellingWhileTheMicrophoneClosesLeavesTheNextRecordingAlone() async {
+        let (appState, mocks, gate, start) = await makeClosingEarlyCapture()
+        let closing = appState.earlyCapture?.heldAudio
+        XCTAssertNotNil(closing)
+
+        await appState.cancelDictation()
+        await waitUntil { !mocks.audioEngine.isCurrentlyRecording }
+        gate.open()
+        await start.value
+        await appState.startRecording()
+        XCTAssertTrue(appState.isRecording)
+        let restores = mocks.audioDucker.restoreCallCount
+
+        let heard = await closing?.value
+        XCTAssertEqual(heard, [])
+        XCTAssertTrue(mocks.audioEngine.isCurrentlyRecording, "The new recording keeps its microphone")
+        XCTAssertEqual(mocks.audioDucker.restoreCallCount, restores, "and its muted playback")
+        await appState.cancelRecording()
+    }
+
+    func testDeviceChangeWhileTheMicrophoneClosesKeepsTheDictation() async {
+        for modelIsReady in [false, true] {
+            let (appState, mocks, gate, start) = await makeClosingEarlyCapture()
+            if modelIsReady {
+                gate.open()
+                await waitUntil { appState.isStoppingAudio }
+                XCTAssertTrue(appState.isStoppingAudio)
+            }
+
+            mocks.audioEngine.onAudioDeviceChanged?()
+            try? await Task.sleep(nanoseconds: 30_000_000)
+            gate.open()
+            await start.value
+
+            XCTAssertEqual(mocks.transcriber.lastTranscribedAudioData?.count, 8_000, "model ready: \(modelIsReady)")
+            XCTAssertFalse(appState.isRecording)
+        }
+    }
+
     // MARK: - Paused at the wrong moment
 
     func testReloadKeepsAModelTheUserChoseAnyway() async {

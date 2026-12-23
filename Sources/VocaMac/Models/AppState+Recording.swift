@@ -357,6 +357,7 @@ extension AppState {
         // A microphone opened early for this dictation already holds its
         // start. A live session would miss that audio, so it is decoded whole.
         let adoptedCapture = earlyCapture
+        adoptedCapture?.adoptedBy = generation
         earlyCapture = nil
         let commit = adoptedCapture == nil
             ? commitOptionsForRecording(injectResult: injectResult, generation: generation) : nil
@@ -1487,13 +1488,24 @@ extension AppState {
             // way: a Bluetooth headset delivers half a second at a time.
             let deadline = Date().addingTimeInterval(CapturedSampleCounter.maxInFlightSeconds)
             while early.counter.count < early.releasedAtSampleCount ?? 0, Date() < deadline {
+                guard self.ownsMicrophone(early) else { return [] }
                 try? await Task.sleep(nanoseconds: 20_000_000)
             }
+            // Cancelled meanwhile: whoever cancelled closes the microphone,
+            // and a newer recording may already be using it.
+            guard self.ownsMicrophone(early) else { return [] }
             let audio = await self.stopAudioEngine()
+            guard self.ownsMicrophone(early) else { return [] }
             self.audioDucker.restore()
             self.spotifyPauser.resume()
             return audio
         }
+    }
+
+    /// Whether the open microphone is still this capture's: waiting to be
+    /// adopted, or adopted by the recording in progress.
+    private func ownsMicrophone(_ early: EarlyCapture) -> Bool {
+        earlyCapture === early || early.adoptedBy == recordingGeneration
     }
 
     /// Close a microphone opened early for a queued dictation, discarding
@@ -1518,10 +1530,15 @@ extension AppState {
     /// already stopped, so adopting it would show a recording that hears
     /// nothing. Drop it and leave the rest alone: a key still held starts a
     /// fresh recording when its turn comes, and the previous dictation is
-    /// still delivered. False when there was no early capture.
-    func dropEarlyCaptureAfterDeviceChange() -> Bool {
+    /// still delivered.
+    ///
+    /// A recording already ending keeps going too: the engine still hands
+    /// its stop what was captured before the change. False when a running
+    /// recording was interrupted, or there was nothing to handle.
+    func handledDeviceChangeWithoutRecovery() -> Bool {
+        if isStoppingAudio { return true }
         guard let early = earlyCapture, !isRecording else { return false }
-        // It finished recording and holds its audio, which outlives the device.
+        // It is closing, or closed, and its audio outlives the device.
         if early.heldAudio != nil { return true }
         VocaLogger.warning(.appState, "Audio device changed — dropping the microphone opened early")
         // Released already: nobody is left to speak into a new recording.
@@ -1573,6 +1590,8 @@ final class EarlyCapture {
     var releasedAtSampleCount: Int?
     /// What it recorded, once it closed before the dictation could start.
     var heldAudio: Task<[Float], Never>?
+    /// The recording that took this capture over, by its generation.
+    var adoptedBy: UUID?
 
     init(start: Task<Bool, Never>, counter: CapturedSampleCounter) {
         self.start = start

@@ -195,7 +195,12 @@ final class AudioEngine: @unchecked Sendable {
     /// dictations on the same device.
     private var directCapture: DirectInputCapture?
     private var pendingEngineRelease: DispatchWorkItem?
-    private let capturedAudio = OSAllocatedUnfairLock(initialState: [Float]())
+    /// Not private so tests can stand in for a microphone.
+    let capturedAudio = OSAllocatedUnfairLock(initialState: [Float]())
+    /// A lost input route ended the recording with its audio still in
+    /// `capturedAudio`. The next stop hands it back, for a dictation that was
+    /// already ending; a start or reset drops it. On `lifecycleQueue`.
+    private var holdsInterruptedAudio = false
     private let monoBufferCache = AudioPCMBufferCache()
     private let outputBufferCache = AudioPCMBufferCache()
     private let sampleObserver = OSAllocatedUnfairLock<(@Sendable ([Float], Int) -> Void)?>(initialState: nil)
@@ -563,9 +568,7 @@ final class AudioEngine: @unchecked Sendable {
                     return
                 }
                 VocaLogger.warning(.audioEngine, "Failed to restart audio graph after configuration change")
-                self.setRecordingActive(false)
-                self.silenceDetector.withLock { $0.reset() }
-                self.maxDurationCallbackFired = false
+                self.endInterruptedRecording()
                 self.removeInputTap(reason: "audio configuration change")
                 self.retireEngineAfterConfigurationChange()
                 DispatchQueue.main.async { [weak self] in
@@ -932,7 +935,11 @@ final class AudioEngine: @unchecked Sendable {
         stopRequested.withLock { $0 = true }
         return lifecycleQueue.sync {
             defer { stopRequested.withLock { $0 = false } }
-            guard _isCurrentlyRecording else { return [] }
+            guard _isCurrentlyRecording else {
+                guard holdsInterruptedAudio else { return [] }
+                holdsInterruptedAudio = false
+                return capturedSamplesAndResetBuffer()
+            }
 
             collectInputTail()
             setRecordingActive(false)
@@ -1177,8 +1184,18 @@ final class AudioEngine: @unchecked Sendable {
         recordingPreparationLock.unlock()
     }
 
+    /// Ends a recording whose input route is gone, keeping what it captured
+    /// for a stop that is on its way. Must be called on `lifecycleQueue`.
+    func endInterruptedRecording() {
+        setRecordingActive(false)
+        silenceDetector.withLock { $0.reset() }
+        maxDurationCallbackFired = false
+        holdsInterruptedAudio = true
+    }
+
     /// Clears captured audio samples while preserving buffer capacity.
     private func clearAudioBuffer() {
+        holdsInterruptedAudio = false
         capturedAudio.withLock { $0.removeAll(keepingCapacity: true) }
     }
 

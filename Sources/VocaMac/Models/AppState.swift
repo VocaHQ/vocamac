@@ -1517,7 +1517,7 @@ final class AppState: ObservableObject {
         audioEngine.onAudioDeviceChanged = { [weak self] in
             Task { @MainActor in
                 guard let self = self else { return }
-                if self.dropEarlyCaptureAfterDeviceChange() { return }
+                if self.handledDeviceChangeWithoutRecovery() { return }
                 VocaLogger.warning(.appState, "Audio device changed — recovering from interrupted recording")
                 self.recordingGeneration = UUID()
                 self.discardRecordingState()

@@ -1606,6 +1606,22 @@ final class AudioEngineDeviceChangeTests: XCTestCase {
         XCTAssertFalse(callbackInvoked)
     }
 
+    func testAudioCapturedBeforeALostRouteIsHandedToTheNextStopOnce() {
+        let engine = AudioEngine()
+        let spoken = [Float](repeating: 0.2, count: 1_600)
+        engine.capturedAudio.withLock { $0 = spoken }
+        XCTAssertEqual(engine.stopRecording(), [], "Nothing was recording")
+
+        engine.endInterruptedRecording()
+        XCTAssertEqual(engine.stopRecording(), spoken)
+        XCTAssertEqual(engine.stopRecording(), [])
+
+        engine.capturedAudio.withLock { $0 = spoken }
+        engine.endInterruptedRecording()
+        engine.forceReset()
+        XCTAssertEqual(engine.stopRecording(), [], "A reset drops it")
+    }
+
     func testForceResetSimulatesDeviceChangeRecovery() throws {
         try skipWithoutRealAudioInput()
         let engine = AudioEngine()

@@ -308,7 +308,10 @@ extension AppState {
     /// Ensure a model is loaded before dictation (lazy reload after idle unload).
     func ensureModelLoaded() async {
         guard !transcriber.isModelLoaded else { return }
-        let (size, isStandIn) = modelToReload
+        let (chosen, isStandIn) = modelToReload
+        // As at launch: a saved or imported choice this Mac can't run is
+        // replaced rather than failing on every dictation.
+        let size = startupFallbackModel(for: chosen)
         VocaLogger.info(.appState, "Ensuring model loaded: \(size.displayName)")
         // Checked again once earlier model operations finish: a load queued
         // ahead of this one may already have loaded a model.
@@ -393,13 +396,29 @@ extension AppState {
         }
     }
 
+    /// Prepare the launch model, with a dictation pressed meanwhile waiting on it.
+    func runStartupModelPreparation() async {
+        let preparation = Task<Void, Never> { @MainActor [weak self] in await self?.prepareStartupModel() }
+        startupModelPreparation = preparation
+        await preparation.value
+        startupModelPreparation = nil
+    }
+
     /// The listed apps quit: reload the model so the next dictation is ready.
     func handleAutoPauseCleared() async {
         autoPauseUnloadDeferred = false
         isAutoPaused = false
         autoPauseTriggerDisplayName = nil
         // Warm-reload so the next hotkey is ready (Linux behavior).
-        await ensureModelLoaded()
+        if startupSkippedForAutoPause {
+            // The app was open at launch, so the launch checks never ran:
+            // they pick a model this Mac can run, or the bundled Tiny.
+            startupSkippedForAutoPause = false
+            await runStartupModelPreparation()
+            if transcriptCleanupEnabled { await syncTranscriptCleanup() }
+        } else {
+            await ensureModelLoaded()
+        }
         modelKeepAlive.bump()
     }
 

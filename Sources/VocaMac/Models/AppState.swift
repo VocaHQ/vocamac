@@ -729,6 +729,15 @@ final class AppState: ObservableObject {
     /// The speech model load in progress, if any.
     var inFlightModelLoad: Task<Void, Error>?
 
+    /// `languageChangeKey` when the loaded speech model was loaded.
+    var loadedLanguageKey: String?
+
+    /// Launch loaded no model because a listed app was open.
+    var startupSkippedForAutoPause = false
+
+    /// A settings import left the cleanup model alone for a running edit.
+    var cleanupSyncAfterCommand = false
+
     /// Set while a Settings control records a new shortcut with the hotkey
     /// listener turned off, so permission recovery leaves the listener off.
     var isCapturingShortcut = false
@@ -2518,14 +2527,12 @@ final class AppState: ObservableObject {
         let cleanupLoad: Task<Void, Never>? = transcriptCleanupEnabled && !isAutoPaused && startupFitsBothModels()
             ? Task<Void, Never> { @MainActor [weak self] in await self?.syncTranscriptCleanup() }
             : nil
-        let preparation = Task<Void, Never> { @MainActor [weak self] in
+        if isAutoPaused {
             // A listed app is already open: the model loads when it quits.
-            guard let self, !self.isAutoPaused else { return }
-            await self.prepareStartupModel()
+            startupSkippedForAutoPause = true
+        } else {
+            await runStartupModelPreparation()
         }
-        startupModelPreparation = preparation
-        await preparation.value
-        startupModelPreparation = nil
 
         if let cleanupLoad {
             await cleanupLoad.value
@@ -2581,7 +2588,7 @@ final class AppState: ObservableObject {
     /// downloaded yet. We download it explicitly so the UI can show real
     /// progress, rather than delegating to WhisperKit's opaque auto-select
     /// which provides no progress callbacks and may pick a different model.
-    private func prepareStartupModel() async {
+    func prepareStartupModel() async {
         let preferredModel = ModelSize(rawValue: selectedModelSize) ?? .tiny
         var modelToLoad = startupFallbackModel(for: preferredModel)
         if modelToLoad != preferredModel {
@@ -2728,7 +2735,7 @@ final class AppState: ObservableObject {
             return
         }
         let kind = selectedCleanupModelKind
-        if transcriptCleanupEnabled, transcriptCleanup.isDownloaded(kind) {
+        if transcriptCleanupEnabled, !isAutoPaused, transcriptCleanup.isDownloaded(kind) {
             await transcriptCleanup.load(kind)
             await warmCleanupModel()
         } else if !transcriptCleanupEnabled {
@@ -2744,7 +2751,7 @@ final class AppState: ObservableObject {
         // that isn't there.
         guard transcriptCleanup.isDownloaded(kind) else { return }
         transcriptCleanupModel = kind.rawValue
-        if transcriptCleanupEnabled {
+        if transcriptCleanupEnabled, !isAutoPaused {
             await transcriptCleanup.load(kind)
             await warmCleanupModel()
         }

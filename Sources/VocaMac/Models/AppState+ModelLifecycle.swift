@@ -104,6 +104,15 @@ extension AppState {
             }
         }
 
+        // A listed app opened, perhaps while the files downloaded: keep the
+        // choice and leave the load for when the pause ends.
+        if isAutoPaused {
+            VocaLogger.info(.appState, "Paused for an app: \(targetSize.displayName) loads when it quits")
+            if persistsSelection { selectedModelSize = targetSize.rawValue }
+            clearLoadingFlag(for: targetSize)
+            return
+        }
+
         // Mark the model as loading in the UI
         if let idx = availableModels.firstIndex(where: { $0.size == targetSize }) {
             availableModels[idx].isLoading = true
@@ -143,6 +152,7 @@ extension AppState {
                 }
             }
             let speech = transcriber
+            let loadLanguageKey = languageChangeKey
             let load = Task { try await speech.loadModel(name: modelName, folder: folderURL, onPhaseChange: onPhaseChange) }
             inFlightModelLoad = load
             defer { if inFlightModelLoad == load { inFlightModelLoad = nil } }
@@ -154,6 +164,7 @@ extension AppState {
             // CoreML has cached the compile even if a newer load supersedes
             // this one, so record it before any early return.
             CompiledModelRecord().recordLoad(targetSize)
+            loadedLanguageKey = loadLanguageKey
 
             // A newer loadModel started while we were waiting; leave UI to it.
             guard generation == loadGeneration else {
@@ -267,7 +278,8 @@ extension AppState {
             // A failed switch (memory, download, load) leaves the old model
             // loaded; the choice must name it, or recording choices would
             // follow an engine that isn't decoding.
-            if let stillLoaded = currentModel?.size, stillLoaded != usable {
+            // During a pause the choice stands and loads when the pause ends.
+            if !isAutoPaused, let stillLoaded = currentModel?.size, stillLoaded != usable {
                 VocaLogger.warning(.appState, "Couldn't switch to the imported \(usable.displayName); keeping \(stillLoaded.displayName)")
                 selectedModelSize = stillLoaded.rawValue
             }
@@ -307,12 +319,14 @@ extension AppState {
     /// take the language per transcription and need no reload.
     ///
     /// Decided once earlier model work finishes, as for "Transcribe as you
-    /// speak": a load already under way has read the old language.
+    /// speak": a load already under way has read the old language, and one
+    /// that began after the change needs no second load.
     func reloadModelForLanguageChangeIfNeeded() async {
         _ = try? await modelOperationSerializer.run { @MainActor [self] in
             guard let size = currentModel?.size,
                   size.bindsLanguageAtLoadTime,
-                  transcriber.isModelLoaded else {
+                  transcriber.isModelLoaded, !isAutoPaused,
+                  loadedLanguageKey != languageChangeKey else {
                 return
             }
             VocaLogger.info(.appState, "Language changed to \(selectedLanguage) — reloading \(size.displayName)")
@@ -325,13 +339,18 @@ extension AppState {
     /// models, and the idle timeout.
     func applyImportedModelSettings() async {
         restartIdleUnloadTimer()
-        // Paused for an app: the next load, after the pause, reads them all.
-        guard !isAutoPaused else { return }
-        let previous = currentModel?.size
-        await applyImportedSpeechModel()
-        // A model the import switched to was loaded with the new language.
-        if currentModel?.size == previous { await languageDidChange() }
-        await syncTranscriptCleanup()
+        // Paused for an app: nothing loads now, and the load after the pause
+        // reads them all.
+        if !isAutoPaused { await applyImportedSpeechModel() }
+        // Always, so a later switch back to the old language counts as a
+        // change. A model already loaded with this one isn't loaded again.
+        await languageDidChange()
+        // A Command Mode edit may be running on cleanup's model.
+        if activeCommandEngine != nil {
+            cleanupSyncAfterCommand = true
+        } else {
+            await syncTranscriptCleanup()
+        }
     }
 
     /// What a language change is judged by: the recognition language, and
@@ -383,7 +402,7 @@ extension AppState {
     func warmCleanupModel(
         for target: RunningAppSnapshot? = nil, codingAgentTerminal: RunningAppSnapshot? = nil
     ) async {
-        guard cleanupUsesLocalModel else { return }
+        guard cleanupUsesLocalModel, !isAutoPaused else { return }
         let target = target ?? frontmostAppResolver.styleTargetApp()
         let profile = nextWritingProfile
             ?? resolveWritingStyle(for: target, codingAgentTerminal: codingAgentTerminal).profile

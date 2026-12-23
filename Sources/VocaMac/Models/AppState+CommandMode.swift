@@ -747,6 +747,13 @@ extension AppState {
         let service = activeCommandService
         activeCommandEngine = nil
         activeCommandService = nil
+        defer {
+            // A settings import waited for this edit.
+            if cleanupSyncAfterCommand {
+                cleanupSyncAfterCommand = false
+                Task { await syncTranscriptCleanup() }
+            }
+        }
         guard case .local(let kind) = engine else { return }
         commandModelIdleUnload?.cancel()
         // "Pause for apps" began during the edit: it wants the memory back.

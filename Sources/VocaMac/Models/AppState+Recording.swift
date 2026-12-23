@@ -269,12 +269,13 @@ extension AppState {
             // microphone already recording: transcribe what was said while
             // the key was down, as a queued dictation does.
             if pendingStop == .transcribe, let releasedAt = earlyCapture?.releasedAtSampleCount, releasedAt > 0 {
+                let heldAudio = earlyCapture?.heldAudio
                 VocaLogger.info(.appState, "Dictation ended while the speech model was loading — transcribing what was recorded")
                 await startRecording(
                     injectResult: injectResult, outputDestination: outputDestination, verifiesShortcut: verifiesShortcut
                 )
                 if isCapturingAudio {
-                    await stopRecordingAndTranscribe(endsHotKeyToggle: true, keepingFirst: releasedAt)
+                    await stopRecordingAndTranscribe(endsHotKeyToggle: true, keepingFirst: releasedAt, heldAudio: heldAudio)
                 }
                 // A start that never reached the microphone leaves nothing to adopt.
                 discardEarlyCapture()
@@ -427,6 +428,8 @@ extension AppState {
         // which leaves playback alone); the pause itself takes a few hundred
         // milliseconds. Undone from `isRecording`'s observer on every exit.
         guard isRecording && appStatus == .recording && recordingGeneration == generation else { return }
+        // The microphone already closed: there is nothing to keep quiet for.
+        if adoptedCapture?.heldAudio != nil { return }
         if pauseSpotifyEnabled {
             spotifyPauser.pause()
         }
@@ -668,7 +671,11 @@ extension AppState {
     /// - Parameter keepingFirst: Keep only this many samples: a queued
     ///   dictation whose key came up before it could start is stopped late,
     ///   and only what was said while the key was down belongs to it.
-    func stopRecordingAndTranscribe(endsHotKeyToggle: Bool, keepingFirst: Int? = nil) async {
+    /// - Parameter heldAudio: The recording, when its microphone has already
+    ///   closed (`EarlyCapture.heldAudio`).
+    func stopRecordingAndTranscribe(
+        endsHotKeyToggle: Bool, keepingFirst: Int? = nil, heldAudio: Task<[Float], Never>? = nil
+    ) async {
         beginDictationOperation()
         defer { endDictationOperation("stop") }
         // Start-time recordingInjectsResult alone decides injection.
@@ -686,6 +693,7 @@ extension AppState {
                 // heard until now and transcribe it once the model is ready.
                 if let early = earlyCapture, early.releasedAtSampleCount == nil {
                     early.releasedAtSampleCount = early.counter.releaseBoundary()
+                    closeEarlyCapture(early)
                     if soundEffectsEnabled { soundManager.playStopSound() }
                     cursorOverlay.transitionToProcessing()
                 }
@@ -726,12 +734,7 @@ extension AppState {
         guard !isStoppingAudio else { return }
         isStoppingAudio = true
         let generation = recordingGeneration
-        var audioData = await stopAudioEngine()
-        // Zero is a real limit: the key came up before the microphone
-        // delivered anything, so nothing recorded since belongs to it.
-        if let keepingFirst, keepingFirst >= 0, audioData.count > keepingFirst {
-            audioData = Array(audioData.prefix(keepingFirst))
-        }
+        let audioData = await finishedRecording(keepingFirst: keepingFirst, heldAudio: heldAudio)
         isStoppingAudio = false
         guard generation == recordingGeneration else { return }
         let session = recordingTranscription
@@ -1461,6 +1464,30 @@ extension AppState {
         VocaLogger.info(.appState, "Opened the microphone early for the queued dictation")
     }
 
+    /// Stop the microphone, or take what one already closed heard, and keep
+    /// the first `keepingFirst` samples. Zero is a real limit: the key came
+    /// up before the microphone delivered anything, so nothing recorded
+    /// since belongs to the dictation.
+    private func finishedRecording(keepingFirst: Int?, heldAudio: Task<[Float], Never>?) async -> [Float] {
+        let audio: [Float]
+        if let heldAudio { audio = await heldAudio.value } else { audio = await stopAudioEngine() }
+        guard let keepingFirst, keepingFirst >= 0, audio.count > keepingFirst else { return audio }
+        return Array(audio.prefix(keepingFirst))
+    }
+
+    /// Close the microphone once a dictation ends while the model loads, and
+    /// hold its audio until the model is ready. The load can take minutes,
+    /// and nothing said in them belongs to the dictation.
+    private func closeEarlyCapture(_ early: EarlyCapture) {
+        early.heldAudio = Task { @MainActor [weak self] in
+            guard await early.start.value, let self else { return [] }
+            let audio = await self.stopAudioEngine()
+            self.audioDucker.restore()
+            self.spotifyPauser.resume()
+            return audio
+        }
+    }
+
     /// Close a microphone opened early for a queued dictation, discarding
     /// what it heard.
     func discardEarlyCapture() {
@@ -1534,6 +1561,8 @@ final class EarlyCapture {
     let counter: CapturedSampleCounter
     /// Samples captured when the key came up, or nil while it is held.
     var releasedAtSampleCount: Int?
+    /// What it recorded, once it closed before the dictation could start.
+    var heldAudio: Task<[Float], Never>?
 
     init(start: Task<Bool, Never>, counter: CapturedSampleCounter) {
         self.start = start

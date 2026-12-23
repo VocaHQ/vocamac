@@ -417,6 +417,10 @@ extension AppState {
             return
         }
 
+        // The dictation ended while the model loaded and its microphone has
+        // closed: nothing is recording, so say and silence nothing.
+        if adoptedCapture?.heldAudio != nil { return }
+
         cursorOverlay.transitionToRecording()
         // Announced now, not when the status changed: until the microphone is
         // live (seconds on Bluetooth) anything said is lost.
@@ -428,8 +432,6 @@ extension AppState {
         // which leaves playback alone); the pause itself takes a few hundred
         // milliseconds. Undone from `isRecording`'s observer on every exit.
         guard isRecording && appStatus == .recording && recordingGeneration == generation else { return }
-        // The microphone already closed: there is nothing to keep quiet for.
-        if adoptedCapture?.heldAudio != nil { return }
         if pauseSpotifyEnabled {
             spotifyPauser.pause()
         }
@@ -1481,6 +1483,12 @@ extension AppState {
     private func closeEarlyCapture(_ early: EarlyCapture) {
         early.heldAudio = Task { @MainActor [weak self] in
             guard await early.start.value, let self else { return [] }
+            // What was said just before the key came up may still be on its
+            // way: a Bluetooth headset delivers half a second at a time.
+            let deadline = Date().addingTimeInterval(CapturedSampleCounter.maxInFlightSeconds)
+            while early.counter.count < early.releasedAtSampleCount ?? 0, Date() < deadline {
+                try? await Task.sleep(nanoseconds: 20_000_000)
+            }
             let audio = await self.stopAudioEngine()
             self.audioDucker.restore()
             self.spotifyPauser.resume()
@@ -1513,6 +1521,8 @@ extension AppState {
     /// still delivered. False when there was no early capture.
     func dropEarlyCaptureAfterDeviceChange() -> Bool {
         guard let early = earlyCapture, !isRecording else { return false }
+        // It finished recording and holds its audio, which outlives the device.
+        if early.heldAudio != nil { return true }
         VocaLogger.warning(.appState, "Audio device changed — dropping the microphone opened early")
         // Released already: nobody is left to speak into a new recording.
         if early.releasedAtSampleCount != nil { queuedRecordingStart = nil }

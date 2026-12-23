@@ -3,6 +3,7 @@
 //
 // Settings that decide what stays in memory, and when a change to them counts.
 
+import os
 import XCTest
 @testable import VocaMac
 
@@ -191,6 +192,7 @@ final class ModelSettingsAuditTests: XCTestCase {
         let (appState, mocks) = AppState.makeTestState(modelManager: modelManager, transcriber: transcriber)
         appState.selectedModelSize = ModelSize.tiny.rawValue
         appState.activationMode = .doubleTapToggle
+        appState.captureClock = { 0 }
         mocks.audioEngine.stopRecordingResult = [Float](repeating: 0.2, count: 32_000)
 
         let start = Task { await appState.startRecording() }
@@ -204,14 +206,79 @@ final class ModelSettingsAuditTests: XCTestCase {
         XCTAssertFalse(mocks.audioEngine.isCurrentlyRecording, "Closed at once, not when the load ends")
         XCTAssertFalse(transcriber.isModelLoaded)
 
+        // Neither a device change nor the end of the load may lose it, or
+        // claim to be recording again.
         mocks.audioEngine.stopRecordingResult = []
+        mocks.audioEngine.onAudioDeviceChanged?()
+        await Task.yield()
+        let announced = mocks.cursorOverlay.transitionToRecordingCallCount
         gate.open()
         await start.value
+        XCTAssertEqual(mocks.cursorOverlay.transitionToRecordingCallCount, announced)
         XCTAssertFalse(transcriber.lastTranscribedAudioData?.isEmpty ?? true, "What was said is still transcribed")
         XCTAssertFalse(appState.isRecording)
     }
 
+    func testClosingEarlyWaitsForAudioABluetoothHeadsetStillHolds() async {
+        let modelManager = MockModelManager()
+        modelManager.downloadedModels = [.tiny]
+        let transcriber = MockWhisperService()
+        transcriber.loadedModelName = nil
+        transcriber.isModelLoaded = false
+        let gate = StepGate()
+        transcriber.loadGate = gate
+        let (appState, mocks) = AppState.makeTestState(modelManager: modelManager, transcriber: transcriber)
+        appState.selectedModelSize = ModelSize.tiny.rawValue
+        let uptime = OSAllocatedUnfairLock(initialState: TimeInterval(0))
+        appState.captureClock = { uptime.withLock { $0 } }
+
+        let start = Task { await appState.startRecording() }
+        let reachedGate = await gate.waitUntilReached()
+        XCTAssertTrue(reachedGate)
+        await waitUntil { mocks.audioEngine.isCurrentlyRecording && mocks.audioEngine.onAudioSamples != nil }
+        mocks.audioEngine.onAudioSamples?([Float](repeating: 0.2, count: 8_000), 0)
+        uptime.withLock { $0 = 0.4 }
+
+        await appState.stopRecordingAndTranscribe()
+        try? await Task.sleep(nanoseconds: 60_000_000)
+        XCTAssertTrue(mocks.audioEngine.isCurrentlyRecording, "The last buffer hasn't arrived")
+        mocks.audioEngine.onAudioSamples?([Float](repeating: 0.2, count: 8_000), 8_000)
+        await waitUntil { !mocks.audioEngine.isCurrentlyRecording }
+        XCTAssertFalse(mocks.audioEngine.isCurrentlyRecording)
+        gate.open()
+        await start.value
+    }
+
     // MARK: - Paused at the wrong moment
+
+    func testReloadKeepsAModelTheUserChoseAnyway() async {
+        let modelManager = MockModelManager()
+        modelManager.downloadedModels = [.tiny, .medium]
+        modelManager.supportedModels = [.tiny]
+        let transcriber = MockWhisperService()
+        transcriber.loadedModelName = nil
+        transcriber.isModelLoaded = false
+        let (appState, _) = AppState.makeTestState(modelManager: modelManager, transcriber: transcriber)
+        appState.selectedModelSize = ModelSize.medium.rawValue
+        appState.rebuildAvailableModels()
+
+        await appState.ensureModelLoaded()
+
+        XCTAssertEqual(appState.currentModel?.size, .medium)
+        XCTAssertEqual(appState.selectedModelSize, ModelSize.medium.rawValue)
+    }
+
+    func testCleanupSyncWaitsForAnEditThatStartedAsThePauseEnded() async {
+        let cleanup = MockTranscriptCleanup()
+        let (appState, _) = AppState.makeTestState(transcriptCleanup: cleanup)
+        appState.transcriptCleanupEnabled = true
+        appState.activeCommandEngine = .local(.ministral3_3b_q4_k_m)
+        await appState.syncCleanupAfterCommandEdit()
+        XCTAssertEqual(cleanup.loadCallCount, 0)
+        appState.resetCommandModeState()
+        await waitUntil { cleanup.loadCallCount > 0 }
+        XCTAssertGreaterThan(cleanup.loadCallCount, 0)
+    }
 
     func testLaunchPausedWithAnUnusableModelStillFallsBackAfterThePause() async {
         let modelManager = MockModelManager()
@@ -314,6 +381,26 @@ final class ModelSettingsAuditTests: XCTestCase {
         XCTAssertEqual(mocks.transcriber.loadRequests.count, afterImport + 1)
     }
 
+    func testSwitchingBackAfterAFailedSwitchReloadsTheRestoredModel() async throws {
+        let bound = try XCTUnwrap(ModelSize.allCases.first { $0.bindsLanguageAtLoadTime })
+        let modelManager = MockModelManager()
+        modelManager.downloadedModels = [bound, .tiny]
+        let (appState, mocks) = AppState.makeTestState(modelManager: modelManager)
+        appState.selectedLanguage = "en"
+        await appState.languageDidChange()
+        await appState.loadModel(bound)
+        // The language changes, then a failed switch restores the old model.
+        appState.selectedLanguage = "de"
+        mocks.transcriber.loadResponses = [.failure(NSError(domain: "test", code: 1)), .success(nil)]
+        await appState.loadModel(.tiny)
+        XCTAssertEqual(appState.loadedLanguageKey, appState.languageChangeKey, "Restored with the new language")
+
+        let loads = mocks.transcriber.loadRequests.count
+        appState.selectedLanguage = "en"
+        await appState.reloadModelForLanguageChangeIfNeeded()
+        XCTAssertEqual(mocks.transcriber.loadRequests.count, loads + 1)
+    }
+
     // MARK: - History retention
 
     func testOldHistoryIsDeletedWhenTheDayChanges() async {
@@ -349,5 +436,17 @@ final class ModelSettingsAuditTests: XCTestCase {
         XCTAssertEqual(changes, 1)
         XCTAssertEqual(manager.micPermission, .granted)
         observer.cancel()
+    }
+
+    func testSeeingAPermissionGrantedIsRememberedSoALaterRevokeReadsAsDenied() {
+        let hotKeys = MockHotKeyManager()
+        let store = TestDefaults.store
+        let manager = PermissionManager(audioEngine: MockAudioEngine(), hotKeyManager: hotKeys, defaults: store)
+        hotKeys.setAccessibilityPermission(true)
+        manager.checkPermissions()
+        XCTAssertTrue(store.bool(forKey: RelaunchablePermission.accessibility.askedKey))
+        hotKeys.setAccessibilityPermission(false)
+        manager.checkPermissions()
+        XCTAssertEqual(manager.accessibilityPermission, .denied)
     }
 }

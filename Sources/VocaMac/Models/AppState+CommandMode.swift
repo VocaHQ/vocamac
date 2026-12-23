@@ -748,7 +748,7 @@ extension AppState {
         activeCommandEngine = nil
         activeCommandService = nil
         defer {
-            // A settings import waited for this edit.
+            // An import, or the end of a pause, waited for this edit.
             if cleanupSyncAfterCommand {
                 cleanupSyncAfterCommand = false
                 Task { await syncTranscriptCleanup() }

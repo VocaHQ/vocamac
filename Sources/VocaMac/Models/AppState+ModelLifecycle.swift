@@ -225,6 +225,21 @@ extension AppState {
         }
     }
 
+    /// Synchronize AppState's model metadata after a successful load.
+    func markModelActive(_ size: ModelSize) {
+        currentModel = nil
+        for i in availableModels.indices {
+            let matches = availableModels[i].size == size
+            availableModels[i].isActive = matches
+            availableModels[i].isLoading = false
+            availableModels[i].loadingStatus = "Loading…"
+            if matches {
+                availableModels[i].isDownloaded = modelManager.isModelDownloaded(size)
+                currentModel = availableModels[i]
+            }
+        }
+    }
+
     /// Clear the loading spinner on a superseded load without touching others.
     private func clearLoadingFlag(for size: ModelSize?) {
         guard let size,
@@ -254,17 +269,9 @@ extension AppState {
     func applyImportedSpeechModel() async {
         let importedChoice = selectedModelSize
         _ = try? await modelOperationSerializer.run { @MainActor [self] in
-            let imported = ModelSize(rawValue: importedChoice)
-            let usable = imported.flatMap { modelManager.isModelSupported($0) ? $0 : nil }
-                ?? currentModel?.size
-                ?? startupFallbackModel(for: imported ?? .tiny)
-            if usable.rawValue != importedChoice {
-                VocaLogger.warning(
-                    .appState,
-                    "Imported speech model \(importedChoice) can't run on this Mac; keeping \(usable.displayName)"
-                )
-            }
-            selectedModelSize = usable.rawValue
+            let usable = adoptImportedSpeechChoice(importedChoice)
+            // The load waits for the pause to end, and reads the choice then.
+            guard !isAutoPaused else { return }
             guard let loaded = currentModel?.size, loaded != usable else {
                 // Nothing loaded: the next dictation loads the choice. Same
                 // model: only the streaming encoder may need to change.
@@ -284,6 +291,23 @@ extension AppState {
                 selectedModelSize = stillLoaded.rawValue
             }
         }
+    }
+
+    /// Save the imported speech model as the choice, or what replaces one
+    /// this Mac can't run.
+    private func adoptImportedSpeechChoice(_ importedChoice: String) -> ModelSize {
+        let imported = ModelSize(rawValue: importedChoice)
+        let usable = imported.flatMap { modelManager.isModelSupported($0) ? $0 : nil }
+            ?? currentModel?.size
+            ?? startupFallbackModel(for: imported ?? .tiny)
+        if usable.rawValue != importedChoice {
+            VocaLogger.warning(
+                .appState,
+                "Imported speech model \(importedChoice) can't run on this Mac; keeping \(usable.displayName)"
+            )
+        }
+        selectedModelSize = usable.rawValue
+        return usable
     }
 
     /// Queued behind any model operation in progress and decided only once it
@@ -339,18 +363,21 @@ extension AppState {
     /// models, and the idle timeout.
     func applyImportedModelSettings() async {
         restartIdleUnloadTimer()
-        // Paused for an app: nothing loads now, and the load after the pause
-        // reads them all.
-        if !isAutoPaused { await applyImportedSpeechModel() }
+        await applyImportedSpeechModel()
         // Always, so a later switch back to the old language counts as a
         // change. A model already loaded with this one isn't loaded again.
         await languageDidChange()
-        // A Command Mode edit may be running on cleanup's model.
-        if activeCommandEngine != nil {
+        await syncCleanupAfterCommandEdit()
+    }
+
+    /// `syncTranscriptCleanup`, once a Command Mode edit that may be running
+    /// on cleanup's model has finished (`finishCommandModelUse`).
+    func syncCleanupAfterCommandEdit() async {
+        guard activeCommandEngine == nil else {
             cleanupSyncAfterCommand = true
-        } else {
-            await syncTranscriptCleanup()
+            return
         }
+        await syncTranscriptCleanup()
     }
 
     /// What a language change is judged by: the recognition language, and

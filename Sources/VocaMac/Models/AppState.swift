@@ -735,7 +735,7 @@ final class AppState: ObservableObject {
     /// Launch loaded no model because a listed app was open.
     var startupSkippedForAutoPause = false
 
-    /// A settings import left the cleanup model alone for a running edit.
+    /// A cleanup model sync is waiting for a running edit to finish.
     var cleanupSyncAfterCommand = false
 
     /// Set while a Settings control records a new shortcut with the hotkey
@@ -2260,7 +2260,9 @@ final class AppState: ObservableObject {
                 ? modelManager.modelFolder(for: previousSize)
                 : nil
             let restoreName = previousName ?? modelManager.modelIdentifier(for: previousSize)
+            let loadLanguageKey = languageChangeKey
             try await transcriber.loadModel(name: restoreName, folder: folderURL)
+            loadedLanguageKey = loadLanguageKey
             CompiledModelRecord().recordLoad(previousSize)
             markModelActive(previousSize)
             VocaLogger.info(.appState, "Restored previous model: \(previousSize.displayName)")
@@ -2269,21 +2271,6 @@ final class AppState: ObservableObject {
             let restoreFailure = "Previous model could not be restored: \(error.localizedDescription)"
             errorMessage = "\(originalFailureMessage) \(restoreFailure)"
             VocaLogger.error(.appState, restoreFailure)
-        }
-    }
-
-    /// Synchronize AppState's model metadata after a successful load.
-    private func markModelActive(_ size: ModelSize) {
-        currentModel = nil
-        for i in availableModels.indices {
-            let matches = availableModels[i].size == size
-            availableModels[i].isActive = matches
-            availableModels[i].isLoading = false
-            availableModels[i].loadingStatus = "Loading…"
-            if matches {
-                availableModels[i].isDownloaded = modelManager.isModelDownloaded(size)
-                currentModel = availableModels[i]
-            }
         }
     }
 

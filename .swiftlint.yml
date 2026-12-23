@@ -73,12 +73,12 @@ custom_rules:
 # today so nothing grows past them. They only ever go down: lower one when
 # the code under it shrinks, never raise it. (AGENTS.md › Code style.)
 file_length:
-  warning: 2300
-  error: 2300
+  warning: 2289
+  error: 2289
   ignore_comment_only_lines: true
 type_body_length:
-  warning: 1846
-  error: 1846
+  warning: 1835
+  error: 1835
 function_body_length:
   warning: 442
   error: 442

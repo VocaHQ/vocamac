@@ -8,13 +8,19 @@ on:
   # Merge queue: required checks must also run on merge-group commits, or
   # queued PRs wait forever for a check that never starts.
   merge_group:
+  # Everything, once a day on main: the App Store and macOS 27 jobs don't run
+  # on PRs, and a PR merged past the queue has never had them. It also keeps
+  # main's dependency caches warm, which PRs restore from.
+  schedule:
+    - cron: '37 2 * * *'
 
 permissions:
   contents: read
   pull-requests: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Per event, so a push to main and the nightly run don't cancel each other.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -22,7 +28,13 @@ jobs:
   changes:
     name: Detect Changes
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read  # look up earlier runs of the same commit
     outputs:
+      # The jobs only the merge queue and the nightly run start.
+      full: ${{ steps.resolve.outputs.full }}
       app: ${{ steps.resolve.outputs.app }}
       web: ${{ steps.resolve.outputs.web }}
       hf-cli: ${{ steps.resolve.outputs.hf-cli }}
@@ -35,6 +47,7 @@ jobs:
       - name: Check paths
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         with:
           filters: |
             app:
@@ -62,6 +75,42 @@ jobs:
               - '.github/workflows/appstore.yml'
               - '.github/workflows/ci.yml'
 
+      # The merge queue fast-forwards main to the commit it tested, so testing
+      # it again on push proves nothing. A PR merged past the queue has no such
+      # run and is tested here. The nightly run likewise skips a commit an
+      # earlier nightly passed. Each job is checked by name rather than the
+      # run's or the CI gate's result: a gate has passed with cancelled jobs.
+      # If the lookup fails, everything runs.
+      - name: Look for an earlier run that passed this commit
+        id: earlier
+        if: github.event_name == 'push' || github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EARLIER_EVENT: ${{ github.event_name == 'push' && 'merge_group' || 'schedule' }}
+          REQUIRED: >-
+            ["Test (Debug)", "Build (Release)", "Verify App Bundle",
+            "Verify App Store Bundle", "SwiftLint",
+            "Hugging Face CLI Lockfile", "Build Website"]
+        run: |
+          passed=false
+          # A nightly that failed only on macOS 27 has to stay red.
+          if [ "$EARLIER_EVENT" = "schedule" ]; then
+            REQUIRED=$(jq -c '. + ["Test (macOS 27, Xcode 27)"]' <<<"$REQUIRED")
+          fi
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=$EARLIER_EVENT&per_page=20" \
+            --jq '.workflow_runs[].id') || runs=""
+          for run in $runs; do
+            [ "$run" = "$GITHUB_RUN_ID" ] && continue
+            jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+              --jq '[.jobs[] | select(.conclusion == "success") | .name]') || continue
+            if jq -e --argjson required "$REQUIRED" '$required - . == []' <<<"$jobs" >/dev/null; then
+              echo "✅ Run $run already passed $GITHUB_SHA."
+              passed=true
+              break
+            fi
+          done
+          echo "passed=$passed" >> "$GITHUB_OUTPUT"
+
       # On merge_group events the paths-filter diff is not reliable enough to
       # gate required jobs (and a skipped required job can stall the queue),
       # so run everything. Merge groups are small; the extra runners are
@@ -70,26 +119,33 @@ jobs:
         id: resolve
         env:
           EVENT_NAME: ${{ github.event_name }}
+          PASSED_EARLIER: ${{ steps.earlier.outputs.passed }}
           FILTER_APP: ${{ steps.filter.outputs.app }}
           FILTER_WEB: ${{ steps.filter.outputs.web }}
           FILTER_HF_CLI: ${{ steps.filter.outputs.hf-cli }}
         run: |
-          if [ "$EVENT_NAME" = "merge_group" ]; then
-            echo "app=true" >> "$GITHUB_OUTPUT"
-            echo "web=true" >> "$GITHUB_OUTPUT"
-            echo "hf-cli=true" >> "$GITHUB_OUTPUT"
+          if [ "$PASSED_EARLIER" = "true" ]; then
+            app=false web=false hf_cli=false full=false
+          elif [ "$EVENT_NAME" = "merge_group" ] || [ "$EVENT_NAME" = "schedule" ]; then
+            app=true web=true hf_cli=true full=true
           else
-            echo "app=$FILTER_APP" >> "$GITHUB_OUTPUT"
-            echo "web=$FILTER_WEB" >> "$GITHUB_OUTPUT"
-            echo "hf-cli=$FILTER_HF_CLI" >> "$GITHUB_OUTPUT"
+            app=$FILTER_APP web=$FILTER_WEB hf_cli=$FILTER_HF_CLI full=false
           fi
+          {
+            echo "app=$app"
+            echo "web=$web"
+            echo "hf-cli=$hf_cli"
+            echo "full=$full"
+          } >> "$GITHUB_OUTPUT"
 
   # ── App jobs ────────────────────────────────────────────────────────────────
   #
-  # These three ran as one 20-minute serial job. They share no output with each
-  # other — SPM debug, SPM release and the xcodebuild app bundle each compile
-  # into their own directory — so running them on separate runners cuts the
-  # wall clock to the slowest one without losing any coverage.
+  # Each job compiles into its own directory and shares no output with the
+  # others, so they run on separate runners and the wall clock is the slowest
+  # one. macOS runners are scarce, so a PR books only two: Test (Debug) and
+  # Verify App Bundle, which is a release build too. Build (Release) adds the
+  # SPM release build on main, in the merge queue and nightly; the App Store
+  # and macOS 27 jobs run in the merge queue and nightly.
 
   test:
     name: Test (Debug)
@@ -133,7 +189,7 @@ jobs:
   release-build:
     name: Build (Release)
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.app == 'true' && github.event_name != 'pull_request'
     runs-on: macos-15
     timeout-minutes: 25
 
@@ -160,13 +216,14 @@ jobs:
   # Builds against the macOS 27 SDK and runs the tests on macOS 27, so SDK
   # behavior changes and OS regressions show up here before users hit them.
   # GitHub still marks the Xcode 27 image as preview, so the CI gate below
-  # leaves this job out and a failure is reported without failing the run.
+  # leaves this job out and a failure never blocks a merge. It does fail the
+  # nightly run, or nobody would see it.
   test-macos-27:
     name: Test (macOS 27, Xcode 27)
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: xcode-27
-    continue-on-error: true
+    continue-on-error: ${{ github.event_name != 'schedule' }}
     timeout-minutes: 45
 
     steps:
@@ -273,7 +330,7 @@ jobs:
   app-store-bundle:
     name: Verify App Store Bundle
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: macos-15
     timeout-minutes: 40
 
@@ -313,7 +370,7 @@ jobs:
     name: SwiftLint
     needs: changes
     if: needs.changes.outputs.app == 'true'
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
@@ -322,12 +379,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # SwiftLint loads SourceKit from the selected Xcode; use the same one as
-      # the build jobs so new Swift syntax parses.
-      - name: Select Xcode 26
-        run: ./scripts/select-xcode-26.sh
-
-      # Same pinned, checksum-verified binary as `make lint`.
+      # Same pinned, checksum-verified version as `make lint`. It loads
+      # SourceKit from the Swift toolchain on the Ubuntu image.
       - name: Lint
         run: ./scripts/swiftlint.sh --reporter github-actions-logging
 

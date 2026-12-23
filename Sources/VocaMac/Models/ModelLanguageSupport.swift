@@ -295,11 +295,18 @@ enum ModelPickerCatalog {
 
         // “whisper turbo”: every word must match, not the whole phrase in
         // one field (the name says “Large v3 Turbo”, the engine “Whisper”).
-        let words = needle.split(whereSeparator: \.isWhitespace)
+        let words = needle.split(whereSeparator: \.isWhitespace).map(String.init)
         if words.count > 1 {
-            return fields(of: size).contains { $0.lowercased().contains(needle) }
-                || understands(size, language: needle, systemLanguages: systemLanguages)
-                || words.allSatisfy { matches(size, search: String($0), systemLanguages: systemLanguages) }
+            if fields(of: size).contains(where: { $0.lowercased().contains(needle) }) { return true }
+            // “whisper haitian creole”: a name of two words is one thing.
+            var named = Set<Int>()
+            for index in words.indices.dropLast()
+            where understands(size, language: words[index] + " " + words[index + 1], systemLanguages: systemLanguages) {
+                named.formUnion([index, index + 1])
+            }
+            return words.indices.allSatisfy {
+                named.contains($0) || matches(size, search: words[$0], systemLanguages: systemLanguages)
+            }
         }
 
         if size.translatesToEnglish, "translates".hasPrefix(needle) || needle.hasPrefix("translat") {
@@ -318,7 +325,10 @@ enum ModelPickerCatalog {
     /// it matches Whisper's.
     private static func understands(_ size: ModelSize, language needle: String, systemLanguages: Set<String>?) -> Bool {
         let codes = size.understoodLanguages(systemLanguages: systemLanguages) ?? ModelSize.whisperLanguages
-        return codes.contains { $0 == needle || SpokenLanguages.displayName(for: $0).lowercased().hasPrefix(needle) }
+        return codes.contains {
+            $0 == needle || SpokenLanguages.catalogCode(for: $0) == needle
+                || SpokenLanguages.displayName(for: $0).lowercased().hasPrefix(needle)
+        }
     }
 
     private static func fields(of size: ModelSize) -> [String] {

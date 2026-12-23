@@ -111,7 +111,9 @@ enum CalmModelText {
     /// “English”, “English, French, German, Spanish”, “English, Chinese and 3 more”.
     static func languages(_ size: ModelSize, systemLanguages: Set<String>?) -> String {
         switch size.languageCoverage {
-        case .broad: return size.isRemotelyHosted ? "Whisper-compatible" : "99 languages"
+        case .broad:
+            guard let codes = size.understoodLanguages(systemLanguages: nil) else { return "Whisper-compatible" }
+            return "\(codes.count) languages"
         case .system: return "Languages set by macOS"
         case .only(let codes):
             if codes == ModelSize.parakeetV3Languages { return "25 European languages" }

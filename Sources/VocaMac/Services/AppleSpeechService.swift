@@ -274,11 +274,11 @@ enum AppleSpeechEngine {
         }) {
             return exact
         }
-        let language = { (locale: Locale) in
-            locale.language.languageCode.map { SpokenLanguages.catalogCode(for: $0.identifier) }
-        }
-        guard let wanted = language(locale) else { return nil }
-        return supported.first { language($0) == wanted }
+        let wanted = locale.language.languageCode
+        if let same = supported.first(where: { $0.language.languageCode == wanted }) { return same }
+        // Only the general “no”: Nynorsk (“nn”) is another written standard.
+        guard wanted?.identifier == "no" else { return nil }
+        return supported.first { $0.language.languageCode?.identifier == "nb" }
     }
 
     /// The words of a result with their audio time ranges and confidences,

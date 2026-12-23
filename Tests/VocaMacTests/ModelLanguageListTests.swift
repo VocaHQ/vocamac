@@ -45,6 +45,10 @@ final class ModelLanguageListTests: XCTestCase {
         XCTAssertTrue(ModelPickerCatalog.matches(.rumble2Flash, search: "Cebuano"))
         XCTAssertFalse(ModelPickerCatalog.matches(.parakeetV3, search: "Cebuano"))
         XCTAssertTrue(ModelPickerCatalog.matches(.small, search: "afrikaans"))
+        for search in ["whisper Haitian Creole", "Haitian  Creole", "haitian creole small", "jv", "jw"] {
+            XCTAssertTrue(ModelPickerCatalog.matches(.small, search: search), search)
+        }
+        XCTAssertFalse(ModelPickerCatalog.matches(.small, search: "parakeet haitian creole"))
         for size in ModelSize.standardCatalog where !size.isRemotelyHosted {
             for code in size.understoodLanguages(systemLanguages: nil) ?? [] {
                 let name = SpokenLanguages.displayName(for: code)
@@ -70,6 +74,7 @@ final class ModelLanguageListTests: XCTestCase {
         XCTAssertEqual(AppleSpeechEngine.bestMatch(for: Locale(identifier: "no"), in: supported)?.identifier, "nb-NO")
         XCTAssertEqual(AppleSpeechEngine.bestMatch(for: Locale(identifier: "de"), in: supported)?.identifier, "de-DE")
         XCTAssertNil(AppleSpeechEngine.bestMatch(for: Locale(identifier: "fr"), in: supported))
+        XCTAssertNil(AppleSpeechEngine.bestMatch(for: Locale(identifier: "nn-NO"), in: supported))
     }
     #endif
 

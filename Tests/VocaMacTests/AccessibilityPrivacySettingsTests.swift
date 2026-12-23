@@ -5,14 +5,20 @@ final class AccessibilityPrivacySettingsTests: XCTestCase {
     func testEarlierMacOSNamesTheAccessibilityPane() {
         let settings = AccessibilityPrivacySettings(version: .init(majorVersion: 26, minorVersion: 6, patchVersion: 0))
         XCTAssertEqual(settings.title, "Accessibility")
-        XCTAssertEqual(settings.settingsURL?.query, "Privacy_Accessibility")
+        XCTAssertEqual(
+            settings.settingsURL?.absoluteString,
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        )
         XCTAssertNil(settings.setupInstructions)
     }
 
     func testEarlyMacOS27NamesTheDeviceControlPane() {
         let settings = AccessibilityPrivacySettings(version: .init(majorVersion: 27, minorVersion: 2, patchVersion: 1))
         XCTAssertEqual(settings.title, "Device Control and Data Access")
-        XCTAssertEqual(settings.settingsURL?.query, "Privacy_Accessibility")
+        XCTAssertEqual(
+            settings.settingsURL?.absoluteString,
+            "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+        )
         XCTAssertNil(settings.setupInstructions)
     }
 

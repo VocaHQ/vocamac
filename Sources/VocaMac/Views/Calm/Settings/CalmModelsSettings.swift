@@ -107,7 +107,8 @@ struct CalmSpeechModelsTab: View {
             isSelected: isSelected,
             onPick: { flow.pick(size, appState: appState) },
             onCancel: { picker.cancelSpeechDownload(size, appState: appState) },
-            onRetry: { flow.pick(size, appState: appState) }
+            onRetry: { flow.pick(size, appState: appState) },
+            onInfo: { flow.prompt = .details(size) }
         )
         .contextMenu { CalmSpeechModelMenu(size: size, flow: flow) }
     }
@@ -117,6 +118,8 @@ struct CalmSpeechModelsTab: View {
         case .downloading(let progress): return .downloading(progress)
         case .loading(let status): return .loading(CalmSpeechModelsTab.loadingText(status))
         case .failed: return .failed
+        // “No download” beside “Downloads when picked” contradicts itself.
+        case .needsDownload where size.isSystemManaged: return .builtIn
         case .needsDownload: return .downloadsWhenPicked(size: CalmModelText.downloadSize(size))
         case .inUse, .onThisMac, .needsSetup, .server:
             return size.isSystemManaged ? .builtIn : .onThisMac(size: CalmModelText.downloadSize(size))
@@ -273,7 +276,8 @@ struct CalmWritingModelsTab: View {
             isSelected: isSelected,
             onPick: { flow.pick(kind, appState: appState) },
             onCancel: { picker.cancelWritingDownload(appState: appState) },
-            onRetry: { flow.pick(kind, appState: appState) }
+            onRetry: { flow.pick(kind, appState: appState) },
+            onInfo: { flow.prompt = .details(kind) }
         )
         .contextMenu { CalmWritingModelMenu(kind: kind, flow: flow) }
     }
@@ -490,7 +494,7 @@ struct CalmAllSpeechModels: View {
                 CalmErrorNotice(message: message) { appState.calmDismissError() }
             }
             HStack(spacing: 16) {
-                CalmSearchField(text: $search, prompt: "Search models")
+                CalmSearchField(text: $search, prompt: "Search by name or language")
                 if !spoken.isEmpty {
                     CalmFilterSwitch(title: "Works with \(SpokenLanguages.list(spoken))", isOn: $onlyMine)
                         .accessibilityLabel("Only models that work with my languages")
@@ -586,6 +590,7 @@ struct CalmAllSpeechModels: View {
                 trailing: Self.trailing(for: state, size: size),
                 onPick: { flow.pick(size, appState: appState) },
                 onCancel: { picker.cancelSpeechDownload(size, appState: appState) },
+                onInfo: { flow.prompt = .details(size) },
                 menu: { CalmSpeechModelMenu(size: size, flow: flow) }
             )
             if size.isRemotelyHosted {
@@ -702,6 +707,7 @@ struct CalmAllWritingModels: View {
             trailing: trailing,
             onPick: { flow.pick(kind, appState: appState) },
             onCancel: { picker.cancelWritingDownload(appState: appState) },
+            onInfo: { flow.prompt = .details(kind) },
             menu: { CalmWritingModelMenu(kind: kind, flow: flow) }
         )
     }

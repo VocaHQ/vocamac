@@ -125,14 +125,21 @@ enum CalmModelText {
         }
     }
 
-    /// The languages, long, with the ones the user speaks named: “25
-    /// European languages, including English and German”.
-    static func languagesInDetail(_ size: ModelSize, spoken: [String], systemLanguages: Set<String>?) -> String {
-        let short = languages(size, systemLanguages: systemLanguages)
-        if case .only(let codes) = size.languageCoverage, codes.count <= 4 { return short }
-        let covered = ModelPickerCatalog.fit(of: size, for: spoken, systemLanguages: systemLanguages).covered
-        guard !covered.isEmpty else { return short }
-        return "\(short), including \(SpokenLanguages.list(covered))"
+    /// Every language the model understands, by name, with the ones the user
+    /// speaks first. Whisper's are the ones VocaMac lets you choose.
+    static func allLanguages(_ size: ModelSize, spoken: [String], systemLanguages: Set<String>?) -> [String] {
+        let codes = ModelPickerCatalog.languageCodes(for: size, systemLanguages: systemLanguages)
+            ?? Set(TranscriptionLanguage.selectable.map(\.code))
+        let mine = spoken.filter(codes.contains)
+        return mine.map(SpokenLanguages.displayName(for:)) + orderedNames(codes.subtracting(mine))
+    }
+
+    /// The full language list as the details dialog writes it, or nil when
+    /// the model depends on a server.
+    static func languageList(_ size: ModelSize, spoken: [String], systemLanguages: Set<String>?) -> String? {
+        guard !size.isRemotelyHosted else { return nil }
+        let names = allLanguages(size, spoken: spoken, systemLanguages: systemLanguages).joined(separator: ", ")
+        return size.languageCoverage == .broad ? "\(names), and others that Auto-detect recognizes" : names
     }
 
     /// English first, then the rest by name.
@@ -315,8 +322,8 @@ struct CalmModelPick<Model: Hashable>: Hashable {
 ///   Mac, on this Mac (not a server), and fits the memory share (or, when
 ///   none fits, the lightest). Recommended and Lightest skip “basic”
 ///   models (Whisper Tiny) unless nothing better understands the languages.
-///   Models that tie prefer the one in use, then one already downloaded,
-///   then the smaller download, so English and German get Parakeet v3
+///   Models that tie prefer the one in use, then the onboarding
+///   suggestion, then one already downloaded, then the smaller download, so English and German get Parakeet v3
 ///   rather than the larger Parakeet Ultra.
 /// - Writing AI: Recommended = the model suggested for this Mac's memory
 ///   (Ministral 3 3B from 16 GB) · Lightest = Qwen 2.5 0.5B · Best quality =
@@ -356,7 +363,10 @@ enum CalmModelPicks {
         )
         let decent = eligible.filter { CalmModelText.accuracyTier($0) >= fairTier }
         let everyday = decent.isEmpty ? eligible : decent
-        let ties = SpeechTieBreak(models: models)
+        let suggested = OnboardingModelGuidance.recommendation(
+            for: languages, availableModels: models, systemLanguages: systemLanguages, memoryGB: memoryGB
+        )?.model
+        let ties = SpeechTieBreak(models: models, suggested: suggested)
         let rankings: [(CalmPickSlot, [ModelSize])] = [
             (.recommended, everyday.sorted { fastestFirst($0, $1, ties) }),
             (.lightest, everyday.sorted { lightestFirst($0, $1, ties) }),
@@ -369,18 +379,22 @@ enum CalmModelPicks {
     private static let fairTier = 1
 
     /// What settles a tie between equally good models: the one in use, then
-    /// one already on this Mac, then the smaller download.
+    /// the one onboarding suggests (it goes by measured errors, so English
+    /// gets Parakeet Unified here too, not the smaller v3), then one already on this Mac, then the smaller download.
     private struct SpeechTieBreak {
         let inUse: Set<ModelSize>
         let downloaded: Set<ModelSize>
+        let suggested: ModelSize?
 
-        init(models: [WhisperModelInfo]) {
+        init(models: [WhisperModelInfo], suggested: ModelSize?) {
+            self.suggested = suggested
             inUse = Set(models.filter { $0.isActive || $0.isLoading }.map(\.size))
             downloaded = Set(models.filter(\.isDownloaded).map(\.size))
         }
 
         func prefers(_ lhs: ModelSize, _ rhs: ModelSize) -> Bool {
             if inUse.contains(lhs) != inUse.contains(rhs) { return inUse.contains(lhs) }
+            if (lhs == suggested) != (rhs == suggested) { return lhs == suggested }
             if downloaded.contains(lhs) != downloaded.contains(rhs) { return downloaded.contains(lhs) }
             if lhs.fileSizeBytes != rhs.fileSizeBytes { return lhs.fileSizeBytes < rhs.fileSizeBytes }
             return lhs.rawValue < rhs.rawValue

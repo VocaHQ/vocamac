@@ -43,7 +43,7 @@ extension ModelSize {
     static let rumble2FlashLanguages: Set<String> = [
         "af", "ar", "bn", "bs", "ca", "ceb", "cs", "da", "de", "el", "en", "es", "eu", "fa", "fi",
         "fil", "fr", "hi", "hr", "hu", "id", "is", "it", "ja", "ko", "lt", "lv", "mk", "ms", "mt",
-        "nb", "nl", "pl", "pt", "ro", "ru", "sq", "sr", "sv", "th", "tr", "uk", "vi", "yue", "zh",
+        "nl", "no", "pl", "pt", "ro", "ru", "sq", "sr", "sv", "th", "tr", "uk", "vi", "yue", "zh",
     ]
 
     /// The 14 languages Cohere Transcribe 2.0 Nano speaks.
@@ -247,7 +247,9 @@ enum ModelPickerCatalog {
         switch size.languageCoverage {
         case .broad:              return nil
         case .only(let codes):    return codes
-        case .system:             return systemLanguages ?? fallbackSystemLanguages
+        case .system:
+            // macOS says "nb" for the Norwegian the language list calls "no".
+            return systemLanguages.map { Set($0.map(SpokenLanguages.catalogCode(for:))) } ?? fallbackSystemLanguages
         }
     }
 
@@ -435,6 +437,8 @@ enum SpokenLanguages {
     }
 
     /// System codes that name a catalog language differently.
+    static func catalogCode(for code: String) -> String { aliases[code] ?? code }
+
     private static let aliases = ["nb": "no", "nn": "no", "iw": "he", "in": "id"]
 
     private static func normalized(_ codes: [String]) -> [String] {
@@ -442,7 +446,7 @@ enum SpokenLanguages {
         var seen = Set<String>()
         return codes
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-            .map { aliases[$0] ?? $0 }
+            .map(catalogCode(for:))
             .filter { known.contains($0) && seen.insert($0).inserted }
     }
 }

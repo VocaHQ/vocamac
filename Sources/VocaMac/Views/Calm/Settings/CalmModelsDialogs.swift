@@ -17,6 +17,8 @@ struct CalmModelDetailsDialog: View {
     let name: String
     let origin: String
     let facts: [(label: String, value: String)]
+    /// Every language a speech model understands, under the facts.
+    var languages: String?
     let canUse: Bool
     let onUse: () -> Void
 
@@ -41,6 +43,19 @@ struct CalmModelDetailsDialog: View {
                 }
             }
             .font(CalmFont.description)
+            if let languages {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Understands").foregroundStyle(CalmColor.muted)
+                    Text(languages)
+                        .lineSpacing(2.5)
+                        .foregroundStyle(CalmColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                .font(CalmFont.description)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 14)
+            }
         } footer: {
             if canUse {
                 CalmDialogFooter(primaryTitle: "Use this model", cancelTitle: "Close", onPrimary: onUse)
@@ -56,10 +71,17 @@ extension CalmModelDetailsDialog {
     @MainActor
     init(speech size: ModelSize, appState: AppState, onUse: @escaping () -> Void) {
         let model = appState.availableModels.first { $0.size == size }
-        var facts: [(String, String)] = [
-            ("Languages", CalmModelText.languagesInDetail(
-                size, spoken: appState.spokenLanguages, systemLanguages: appState.appleSpeechLanguages
-            )),
+        let spoken = appState.spokenLanguages, system = appState.appleSpeechLanguages
+        var facts: [(String, String)] = [("Good at", size.pickerSummary)]
+        if let misfit = CalmModelText.misfit(size, spoken: spoken, systemLanguages: system) {
+            facts.append(("Your languages", misfit))
+        } else if !spoken.isEmpty, !size.isRemotelyHosted {
+            facts.append(("Your languages", "Understands \(SpokenLanguages.list(spoken))"))
+        }
+        if size.needsOneLanguage {
+            facts.append(("Switching", "One language per dictation. It can’t follow a change mid-sentence."))
+        }
+        facts += [
             ("Download", CalmModelText.downloadSize(size)),
         ]
         if !size.isRemotelyHosted {
@@ -69,7 +91,11 @@ extension CalmModelDetailsDialog {
             }
             facts.append(("Memory", memory))
         }
-        facts.append(("Speed", "\(CalmModelText.speed(size)), \(CalmModelText.accuracy(size))"))
+        if !size.isRemotelyHosted {
+            let accuracy = CalmModelText.accuracy(size)
+            facts.append(("Speed", CalmModelText.speed(size)))
+            facts.append(("Accuracy", "\(accuracy.prefix(1).uppercased() + accuracy.dropFirst()). Varies by language and microphone."))
+        }
         facts.append(("Translation", size.translatesToEnglish ? "Can translate into English" : "No"))
         if model?.isSupported == false {
             facts.append(("On this Mac", "Not verified on this chip. It may fail to load or run slower."))
@@ -80,6 +106,7 @@ extension CalmModelDetailsDialog {
             name: [CalmModelText.name(size), variant].compactMap { $0 }.joined(separator: " "),
             origin: CalmModelText.origin(size),
             facts: facts,
+            languages: CalmModelText.languageList(size, spoken: spoken, systemLanguages: system),
             canUse: model.map { !$0.isActive && $0.downloadProgress == nil && !$0.isLoading } ?? false,
             onUse: onUse
         )

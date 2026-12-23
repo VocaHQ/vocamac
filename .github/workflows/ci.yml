@@ -379,8 +379,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # Same pinned, checksum-verified version as `make lint`. It loads
-      # SourceKit from the Swift toolchain on the Ubuntu image.
+      # Same pinned version as `make lint`, from SwiftLint's own container.
       - name: Lint
         run: ./scripts/swiftlint.sh --reporter github-actions-logging
 

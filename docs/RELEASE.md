@@ -182,8 +182,10 @@ swift build -c release --arch arm64 --arch x86_64
 
 ### `ci.yml` - Build & Test
 
-- **Triggers**: Push to `main`, pull requests to `main`
-- **Steps**: Debug build, test suite, release build, app bundle verification
+- **Triggers**: Pull requests to `main`, the merge queue, push to `main`, nightly
+- **Pull requests**: Debug build and tests, app bundle verification, SwiftLint
+- **Merge queue and nightly**: The same, plus the SPM release build, the App Store bundle and the macOS 27 tests
+- **Push to `main`**: Skipped when the merge queue already passed the same commit. A PR merged past the queue gets the pull request jobs and the SPM release build; the App Store bundle and macOS 27 tests wait for the nightly run
 - **Caching**: SPM dependencies cached for faster builds
 - **Concurrency**: Cancels in-progress runs for the same branch
 

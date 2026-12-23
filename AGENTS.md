@@ -27,7 +27,7 @@ The marketing site is Hugo in `web/`, deployed to GitHub Pages at [vocamac.com](
 | License | AGPL-3.0 |
 | Minimum OS | macOS 14 Sonoma; **Apple Silicon only** (`arm64`) |
 | Build | Swift Package Manager; `.app` bundles via `scripts/build.sh` (`xcodebuild`) |
-| CI | GitHub Actions (`.github/workflows/ci.yml`): app on `macos-15` + Xcode 26, plus a non-blocking macOS 27 + Xcode 27 test job; site on Ubuntu |
+| CI | GitHub Actions (`.github/workflows/ci.yml`): app on `macos-15` + Xcode 26; SwiftLint and the site on Ubuntu. The App Store bundle and the non-blocking macOS 27 + Xcode 27 tests run in the merge queue and nightly, not on PRs |
 | Website | Hugo 0.166.0 extended; deploy via `.github/workflows/deploy-website.yml` |
 
 ---
@@ -231,7 +231,7 @@ Keep dependencies minimal. Do not bump FluidAudio across a minor without checkin
 - **Signing:** release = Developer ID + notarization. Local builds fall back to ad-hoc if no Developer ID cert is in the Keychain.
 - **Permissions:** Developer ID persists TCC across updates. **Ad-hoc rebuilds reset Accessibility and Input Monitoring.**
 - **MenuBarExtra:** the label may only render `Image` or `Text`. Colored icons: `NSImage` with `sourceAtop` tint and `isTemplate = false`.
-- **Mac App Store build:** `scripts/build-appstore.sh` compiles with `APP_STORE` and signs with `VocaMac-AppStore.entitlements` (App Sandbox). Under `APP_STORE` there is no self-update, no `Process` launching programs outside the bundle, and no AppleScript; `AppDistribution` tells views what to hide. A new feature that starts a program, sends Apple events, reads outside the app's container, or points at the DMG / Homebrew needs an `APP_STORE` guard. See `docs/APP_STORE.md`; CI's **Verify App Store Bundle** job builds that variant.
+- **Mac App Store build:** `scripts/build-appstore.sh` compiles with `APP_STORE` and signs with `VocaMac-AppStore.entitlements` (App Sandbox). Under `APP_STORE` there is no self-update, no `Process` launching programs outside the bundle, and no AppleScript; `AppDistribution` tells views what to hide. A new feature that starts a program, sends Apple events, reads outside the app's container, or points at the DMG / Homebrew needs an `APP_STORE` guard. See `docs/APP_STORE.md`; CI's **Verify App Store Bundle** job builds that variant in the merge queue and nightly, not on PRs, so run `make appstore` when a change touches `APP_STORE` code.
 
 ---
 

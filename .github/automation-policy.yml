@@ -92,7 +92,9 @@ lanes:
 # policy, the ruleset, and reviewers all read the same list). The CI context
 # is the aggregate job in ci.yml: Test (Debug), Build (Release), Verify App
 # Bundle, Verify App Store Bundle, SwiftLint, Hugging Face CLI Lockfile and
-# Build Website. Test (macOS 27) is deliberately non-blocking today.
+# Build Website. On PRs, Build (Release) and Verify App Store Bundle are
+# skipped and run in the merge queue instead. Test (macOS 27) is deliberately
+# non-blocking today.
 required_checks:
   - "CI"
   - "Dependency Review"

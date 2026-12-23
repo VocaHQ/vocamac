@@ -9,7 +9,9 @@ on:
   # queued PRs wait forever for a check that never starts.
   merge_group:
   # Everything, once a day on main: the App Store and macOS 27 jobs don't run
-  # on PRs, and a PR merged past the queue has never had them. It also keeps
+  # on PRs, and a PR merged past the queue has never had them. It runs even
+  # when main hasn't moved: the macOS 27 image is a preview that changes under
+  # us, and a failure must stay visible until it is fixed. It also keeps
   # main's dependency caches warm, which PRs restore from.
   schedule:
     - cron: '37 2 * * *'
@@ -77,30 +79,23 @@ jobs:
 
       # The merge queue fast-forwards main to the commit it tested, so testing
       # it again on push proves nothing. A PR merged past the queue has no such
-      # run and is tested here. The nightly run likewise skips a commit an
-      # earlier nightly passed. Each job is checked by name rather than the
+      # run and is tested here. Each job is checked by name rather than the
       # run's or the CI gate's result: a gate has passed with cancelled jobs.
       # If the lookup fails, everything runs.
-      - name: Look for an earlier run that passed this commit
-        id: earlier
-        if: github.event_name == 'push' || github.event_name == 'schedule'
+      - name: Look for a merge queue run that passed this commit
+        id: queue
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-          EARLIER_EVENT: ${{ github.event_name == 'push' && 'merge_group' || 'schedule' }}
           REQUIRED: >-
             ["Test (Debug)", "Build (Release)", "Verify App Bundle",
             "Verify App Store Bundle", "SwiftLint",
             "Hugging Face CLI Lockfile", "Build Website"]
         run: |
           passed=false
-          # A nightly that failed only on macOS 27 has to stay red.
-          if [ "$EARLIER_EVENT" = "schedule" ]; then
-            REQUIRED=$(jq -c '. + ["Test (macOS 27, Xcode 27)"]' <<<"$REQUIRED")
-          fi
-          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=$EARLIER_EVENT&per_page=20" \
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=merge_group&per_page=20" \
             --jq '.workflow_runs[].id') || runs=""
           for run in $runs; do
-            [ "$run" = "$GITHUB_RUN_ID" ] && continue
             jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
               --jq '[.jobs[] | select(.conclusion == "success") | .name]') || continue
             if jq -e --argjson required "$REQUIRED" '$required - . == []' <<<"$jobs" >/dev/null; then
@@ -119,12 +114,12 @@ jobs:
         id: resolve
         env:
           EVENT_NAME: ${{ github.event_name }}
-          PASSED_EARLIER: ${{ steps.earlier.outputs.passed }}
+          PASSED_IN_QUEUE: ${{ steps.queue.outputs.passed }}
           FILTER_APP: ${{ steps.filter.outputs.app }}
           FILTER_WEB: ${{ steps.filter.outputs.web }}
           FILTER_HF_CLI: ${{ steps.filter.outputs.hf-cli }}
         run: |
-          if [ "$PASSED_EARLIER" = "true" ]; then
+          if [ "$PASSED_IN_QUEUE" = "true" ]; then
             app=false web=false hf_cli=false full=false
           elif [ "$EVENT_NAME" = "merge_group" ] || [ "$EVENT_NAME" = "schedule" ]; then
             app=true web=true hf_cli=true full=true

@@ -165,6 +165,8 @@ struct CalmSystemSettings: View {
             }
         }
         .onChange(of: appState.maxRecordingDuration) { appState.syncHotKeyConfiguration() }
+        .onChange(of: appState.modelKeepAliveEnabled) { appState.restartIdleUnloadTimer() }
+        .onChange(of: appState.modelKeepAliveIdleTimeoutSeconds) { appState.restartIdleUnloadTimer() }
         .calmDialog(isPresented: $showsSilence) { CalmSilenceDialog() }
         .calmDialog(isPresented: $showsAutoPause) { CalmAutoPauseDialog() }
         .calmDialog(item: $deliveryAppList) { list in CalmDeliveryAppsDialog(list: list) }

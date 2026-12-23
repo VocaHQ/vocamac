@@ -187,6 +187,7 @@ extension AppState {
             processMemoryAfterUnloadMB = nil
             VocaLogger.info(.appState, "Model ready: \(targetSize.displayName)")
             downloadVocabularyBoostIfUseful()
+            restartIdleUnloadTimer()
         } catch {
             // A newer load superseded this one; do not restore over it.
             guard generation == loadGeneration else {
@@ -304,15 +305,33 @@ extension AppState {
     /// the engine bakes that language into the loaded model (sherpa-onnx,
     /// Nemotron Unified, SenseVoice on the Neural Engine). Other engines
     /// take the language per transcription and need no reload.
+    ///
+    /// Decided once earlier model work finishes, as for "Transcribe as you
+    /// speak": a load already under way has read the old language.
     func reloadModelForLanguageChangeIfNeeded() async {
-        guard let size = currentModel?.size,
-              size.bindsLanguageAtLoadTime,
-              transcriber.isModelLoaded else {
-            return
+        _ = try? await modelOperationSerializer.run { @MainActor [self] in
+            guard let size = currentModel?.size,
+                  size.bindsLanguageAtLoadTime,
+                  transcriber.isModelLoaded else {
+                return
+            }
+            VocaLogger.info(.appState, "Language changed to \(selectedLanguage) — reloading \(size.displayName)")
+            await performLoadModel(size)
         }
+    }
 
-        VocaLogger.info(.appState, "Language changed to \(selectedLanguage) — reloading \(size.displayName)")
-        await loadModel(size)
+    /// Put imported model settings into use now rather than at the next idle
+    /// reload: the speech model, its language, the cleanup and Command Mode
+    /// models, and the idle timeout.
+    func applyImportedModelSettings() async {
+        restartIdleUnloadTimer()
+        // Paused for an app: the next load, after the pause, reads them all.
+        guard !isAutoPaused else { return }
+        let previous = currentModel?.size
+        await applyImportedSpeechModel()
+        // A model the import switched to was loaded with the new language.
+        if currentModel?.size == previous { await languageDidChange() }
+        await syncTranscriptCleanup()
     }
 
     /// What a language change is judged by: the recognition language, and

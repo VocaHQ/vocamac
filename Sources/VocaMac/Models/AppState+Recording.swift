@@ -1478,6 +1478,21 @@ extension AppState {
         }
     }
 
+    /// The microphone changed under a capture opened early (the model is
+    /// loading, or the previous dictation is finishing). Its engine has
+    /// already stopped, so adopting it would show a recording that hears
+    /// nothing. Drop it and leave the rest alone: a key still held starts a
+    /// fresh recording when its turn comes, and the previous dictation is
+    /// still delivered. False when there was no early capture.
+    func dropEarlyCaptureAfterDeviceChange() -> Bool {
+        guard let early = earlyCapture, !isRecording else { return false }
+        VocaLogger.warning(.appState, "Audio device changed — dropping the microphone opened early")
+        // Released already: nobody is left to speak into a new recording.
+        if early.releasedAtSampleCount != nil { queuedRecordingStart = nil }
+        discardEarlyCapture()
+        return true
+    }
+
     /// What receives the microphone's samples while recording: a live
     /// session, the silence detector, both, or neither.
     static func sampleObserver(

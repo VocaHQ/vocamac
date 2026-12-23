@@ -318,13 +318,20 @@ final class ModelSettingsAuditTests: XCTestCase {
     func testADeviceChangeNoticeAfterTheStopStillDeliversTheDictation() async {
         let (appState, mocks) = AppState.makeTestState()
         mocks.audioEngine.stopRecordingResult = [Float](repeating: 0.2, count: 8_000)
-        mocks.transcriber.transcribeDelayNanoseconds = 100_000_000
+        let gate = StepGate()
+        mocks.transcriber.transcribeGate = gate
         await appState.startRecording()
         let stop = Task { await appState.stopRecordingAndTranscribe() }
-        await waitUntil { mocks.transcriber.lastTranscribedAudioData != nil }
+        let reachedGate = await gate.waitUntilReached()
+        XCTAssertTrue(reachedGate)
         XCTAssertTrue(appState.isTranscribing)
 
         mocks.audioEngine.onAudioDeviceChanged?()
+        // The handler was queued on the main actor before this, so it has
+        // run by the time this returns, with the decode still held.
+        await Task { @MainActor in }.value
+        XCTAssertTrue(appState.isTranscribing, "The notice must not abandon the dictation")
+        gate.open()
         await stop.value
         XCTAssertEqual(mocks.textInjector.injectCallCount, 1)
         XCTAssertFalse(appState.isTranscribing)

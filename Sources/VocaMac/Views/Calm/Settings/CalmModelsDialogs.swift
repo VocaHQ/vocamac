@@ -75,12 +75,10 @@ extension CalmModelDetailsDialog {
         var facts: [(String, String)] = [("Good at", size.pickerSummary)]
         if let misfit = CalmModelText.misfit(size, spoken: spoken, systemLanguages: system) {
             facts.append(("Your languages", misfit))
-        } else if !spoken.isEmpty, !size.isRemotelyHosted {
+        } else if !spoken.isEmpty, !size.isRemotelyHosted, !CalmModelText.isUnconfirmed(size, systemLanguages: system) {
             facts.append(("Your languages", "Understands \(SpokenLanguages.list(spoken))"))
         }
-        if size.needsOneLanguage {
-            facts.append(("Switching", "One language per dictation. It can’t follow a change mid-sentence."))
-        }
+        if let switching = CalmModelText.switching(size) { facts.append(("Switching", switching)) }
         facts += [
             ("Download", CalmModelText.downloadSize(size)),
         ]

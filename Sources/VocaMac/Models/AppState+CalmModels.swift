@@ -126,10 +126,9 @@ enum CalmModelText {
     }
 
     /// Every language the model understands, by name, with the ones the user
-    /// speaks first. Whisper's are the ones VocaMac lets you choose.
+    /// speaks first.
     static func allLanguages(_ size: ModelSize, spoken: [String], systemLanguages: Set<String>?) -> [String] {
-        let codes = ModelPickerCatalog.languageCodes(for: size, systemLanguages: systemLanguages)
-            ?? Set(TranscriptionLanguage.selectable.map(\.code))
+        let codes = size.understoodLanguages(systemLanguages: systemLanguages) ?? []
         let mine = spoken.filter(codes.contains)
         return mine.map(SpokenLanguages.displayName(for:)) + orderedNames(codes.subtracting(mine))
     }
@@ -139,7 +138,21 @@ enum CalmModelText {
     static func languageList(_ size: ModelSize, spoken: [String], systemLanguages: Set<String>?) -> String? {
         guard !size.isRemotelyHosted else { return nil }
         let names = allLanguages(size, spoken: spoken, systemLanguages: systemLanguages).joined(separator: ", ")
-        return size.languageCoverage == .broad ? "\(names), and others that Auto-detect recognizes" : names
+        return isUnconfirmed(size, systemLanguages: systemLanguages)
+            ? "macOS hasn’t said which languages it has on this Mac. Usually: \(names)" : names
+    }
+
+    /// Apple Speech's languages are macOS's to say, and it hasn't answered.
+    static func isUnconfirmed(_ size: ModelSize, systemLanguages: Set<String>?) -> Bool {
+        size.languageCoverage == .system && systemLanguages == nil
+    }
+
+    /// Why a model needs to be told the language, or nil when it can tell.
+    static func switching(_ size: ModelSize) -> String? {
+        if size == .appleSpeech {
+            return "One language per dictation: the one you choose, or your Mac’s language on Auto-detect."
+        }
+        return size.needsOneLanguage ? "One language per dictation. It can’t follow a change mid-sentence." : nil
     }
 
     /// English first, then the rest by name.
@@ -187,7 +200,7 @@ enum CalmModelText {
     /// “Doesn't understand German”, when the model misses a spoken language.
     static func misfit(_ size: ModelSize, spoken: [String], systemLanguages: Set<String>?) -> String? {
         let fit = ModelPickerCatalog.fit(of: size, for: spoken, systemLanguages: systemLanguages)
-        guard !fit.coversAll else { return nil }
+        guard !fit.coversAll, !isUnconfirmed(size, systemLanguages: systemLanguages) else { return nil }
         return "Doesn’t understand \(SpokenLanguages.list(fit.missing))"
     }
 

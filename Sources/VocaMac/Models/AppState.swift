@@ -729,6 +729,15 @@ final class AppState: ObservableObject {
     /// The speech model load in progress, if any.
     var inFlightModelLoad: Task<Void, Error>?
 
+    /// `languageChangeKey` when the loaded speech model was loaded.
+    var loadedLanguageKey: String?
+
+    /// Launch loaded no model because a listed app was open.
+    var startupSkippedForAutoPause = false
+
+    /// A cleanup model sync is waiting for a running edit to finish.
+    var cleanupSyncAfterCommand = false
+
     /// Set while a Settings control records a new shortcut with the hotkey
     /// listener turned off, so permission recovery leaves the listener off.
     var isCapturingShortcut = false
@@ -1469,7 +1478,9 @@ final class AppState: ObservableObject {
         audioEngine.onSilenceDetected = { [weak self] in
             Task { @MainActor in
                 guard let self = self else { return }
-                if (self.activationMode == .doubleTapToggle || self.isHandsFreeSession) && self.isRecording {
+                // Reported once, so one heard while the model still loads counts too.
+                let isEarly = self.earlyCapture.map { $0.releasedAtSampleCount == nil } ?? false
+                if (self.activationMode == .doubleTapToggle || self.isHandsFreeSession) && (self.isRecording || isEarly) {
                     VocaLogger.info(.appState, "Silence detected — auto-stopping recording (toggle session)")
                     await self.stopRecordingAndTranscribe()
                 }
@@ -1506,6 +1517,7 @@ final class AppState: ObservableObject {
         audioEngine.onAudioDeviceChanged = { [weak self] in
             Task { @MainActor in
                 guard let self = self else { return }
+                if self.handledDeviceChangeWithoutRecovery() { return }
                 VocaLogger.warning(.appState, "Audio device changed — recovering from interrupted recording")
                 self.recordingGeneration = UUID()
                 self.discardRecordingState()
@@ -1717,7 +1729,7 @@ final class AppState: ObservableObject {
             } : nil
         )
         let resolved = WritingStyleResolver.applyingWebsiteRule(
-            appRule, url: documentURL, bindings: websiteStyleBindings
+            appRule, url: documentURL, bindings: appliedWebsiteStyleBindings
         )
         let detected = codingAgentsAsProse && codingAgentTerminal != nil
             && Self.sameOutputTarget(codingAgentTerminal, target)
@@ -1753,7 +1765,7 @@ final class AppState: ObservableObject {
             }
             return
         }
-        guard readingWebsite, !websiteStyleBindings.isEmpty,
+        guard readingWebsite, !appliedWebsiteStyleBindings.isEmpty,
               let target, let reader = screenContextReader else { return }
         websiteRuleRefresh = Task { @MainActor [weak self] in
             let read = Task { @MainActor in await reader.captureDocumentURL(of: target) }
@@ -2248,7 +2260,9 @@ final class AppState: ObservableObject {
                 ? modelManager.modelFolder(for: previousSize)
                 : nil
             let restoreName = previousName ?? modelManager.modelIdentifier(for: previousSize)
+            let loadLanguageKey = languageChangeKey
             try await transcriber.loadModel(name: restoreName, folder: folderURL)
+            loadedLanguageKey = loadLanguageKey
             CompiledModelRecord().recordLoad(previousSize)
             markModelActive(previousSize)
             VocaLogger.info(.appState, "Restored previous model: \(previousSize.displayName)")
@@ -2257,21 +2271,6 @@ final class AppState: ObservableObject {
             let restoreFailure = "Previous model could not be restored: \(error.localizedDescription)"
             errorMessage = "\(originalFailureMessage) \(restoreFailure)"
             VocaLogger.error(.appState, restoreFailure)
-        }
-    }
-
-    /// Synchronize AppState's model metadata after a successful load.
-    private func markModelActive(_ size: ModelSize) {
-        currentModel = nil
-        for i in availableModels.indices {
-            let matches = availableModels[i].size == size
-            availableModels[i].isActive = matches
-            availableModels[i].isLoading = false
-            availableModels[i].loadingStatus = "Loading…"
-            if matches {
-                availableModels[i].isDownloaded = modelManager.isModelDownloaded(size)
-                currentModel = availableModels[i]
-            }
         }
     }
 
@@ -2512,19 +2511,19 @@ final class AppState: ObservableObject {
         // Engine, so when memory has room for both they load together:
         // one after the other, a dictation right after launch waited for the
         // second load to start only once the first had finished.
-        let cleanupLoad: Task<Void, Never>? = transcriptCleanupEnabled && startupFitsBothModels()
+        let cleanupLoad: Task<Void, Never>? = transcriptCleanupEnabled && !isAutoPaused && startupFitsBothModels()
             ? Task<Void, Never> { @MainActor [weak self] in await self?.syncTranscriptCleanup() }
             : nil
-        let preparation = Task<Void, Never> { @MainActor [weak self] in
-            await self?.prepareStartupModel()
+        if isAutoPaused {
+            // A listed app is already open: the model loads when it quits.
+            startupSkippedForAutoPause = true
+        } else {
+            await runStartupModelPreparation()
         }
-        startupModelPreparation = preparation
-        await preparation.value
-        startupModelPreparation = nil
 
         if let cleanupLoad {
             await cleanupLoad.value
-        } else if transcriptCleanupEnabled {
+        } else if transcriptCleanupEnabled, !isAutoPaused {
             await syncTranscriptCleanup()
         }
 
@@ -2533,17 +2532,6 @@ final class AppState: ObservableObject {
 
         VocaLogger.info(.appState, "Startup complete!")
     }
-    /// Whether the speech model and the cleanup model can load at the same
-    /// time: both downloaded, and free memory for both with room to spare.
-    func startupFitsBothModels() -> Bool {
-        guard cleanupEndpoint.isLocal else { return false }
-        let speech = ModelSize(rawValue: selectedModelSize) ?? .tiny
-        let cleanup = selectedCleanupModelKind
-        guard modelManager.isModelDownloaded(speech), transcriptCleanup.isDownloaded(cleanup) else { return false }
-        let speechGB = CompiledModelRecord().hasLoaded(speech) ? speech.ramRequiredGB : speech.firstLoadRAMRequiredGB
-        return parallelStartupFits(speechGB + cleanup.descriptor.ramRequiredGB + Self.parallelStartupMarginGB)
-    }
-
     /// The model onboarding recommends, when the user has never picked a
     /// speech model and that one is already on this Mac.
     ///
@@ -2587,7 +2575,7 @@ final class AppState: ObservableObject {
     /// downloaded yet. We download it explicitly so the UI can show real
     /// progress, rather than delegating to WhisperKit's opaque auto-select
     /// which provides no progress callbacks and may pick a different model.
-    private func prepareStartupModel() async {
+    func prepareStartupModel() async {
         let preferredModel = ModelSize(rawValue: selectedModelSize) ?? .tiny
         var modelToLoad = startupFallbackModel(for: preferredModel)
         if modelToLoad != preferredModel {
@@ -2729,10 +2717,12 @@ final class AppState: ObservableObject {
     func syncTranscriptCleanup() async {
         if !cleanupEndpoint.isLocal {
             transcriptCleanup.unload()
+            // Command Mode no longer needs a slot beside cleanup's.
+            syncCommandModelSlot()
             return
         }
         let kind = selectedCleanupModelKind
-        if transcriptCleanupEnabled, transcriptCleanup.isDownloaded(kind) {
+        if transcriptCleanupEnabled, !isAutoPaused, transcriptCleanup.isDownloaded(kind) {
             await transcriptCleanup.load(kind)
             await warmCleanupModel()
         } else if !transcriptCleanupEnabled {
@@ -2748,7 +2738,7 @@ final class AppState: ObservableObject {
         // that isn't there.
         guard transcriptCleanup.isDownloaded(kind) else { return }
         transcriptCleanupModel = kind.rawValue
-        if transcriptCleanupEnabled {
+        if transcriptCleanupEnabled, !isAutoPaused {
             await transcriptCleanup.load(kind)
             await warmCleanupModel()
         }
@@ -2835,10 +2825,8 @@ final class AppState: ObservableObject {
         syncShortcutConfiguration()
         syncLaunchAtLogin()
         refreshActiveWritingStyle()
-        // Puts the imported speech model (and its "Transcribe as you speak"
-        // encoder) into use now rather than at the next idle reload.
         Task { @MainActor [weak self] in
-            await self?.applyImportedSpeechModel()
+            await self?.applyImportedModelSettings()
         }
         objectWillChange.send()
     }

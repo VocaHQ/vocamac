@@ -205,11 +205,15 @@ final class PermissionManager: ObservableObject {
 
     /// Re-check all permission statuses from the system.
     func checkPermissions() {
-        micPermission = audioEngine.checkPermissionStatus()
+        // Assigned only on a change: every assignment publishes, and this is
+        // polled for as long as a permission is missing.
+        let microphone = audioEngine.checkPermissionStatus()
+        if micPermission != microphone { micPermission = microphone }
 
         let accessibilityGranted = hotKeyManager.checkAccessibilityPermission(prompt: false)
         let previousAccessibility = accessibilityPermission
-        accessibilityPermission = status(granted: accessibilityGranted, for: .accessibility)
+        let accessibility = status(granted: accessibilityGranted, for: .accessibility)
+        if accessibilityPermission != accessibility { accessibilityPermission = accessibility }
         if Self.shouldReturnAfterGrant(
             old: previousAccessibility,
             new: accessibilityPermission,
@@ -221,7 +225,8 @@ final class PermissionManager: ObservableObject {
         }
 
         let inputMonitoringGranted = checkInputMonitoringPermission()
-        inputMonitoringPermission = status(granted: inputMonitoringGranted, for: .inputMonitoring)
+        let inputMonitoring = status(granted: inputMonitoringGranted, for: .inputMonitoring)
+        if inputMonitoringPermission != inputMonitoring { inputMonitoringPermission = inputMonitoring }
     }
 
     /// macOS can't say whether it ever asked about Accessibility or Input
@@ -234,7 +239,7 @@ final class PermissionManager: ObservableObject {
 
     private func status(granted: Bool, for permission: RelaunchablePermission) -> PermissionStatus {
         // Seen granted counts as asked, so a later revoke reads as denied.
-        if granted { defaults.set(true, forKey: permission.askedKey) }
+        if granted, !defaults.bool(forKey: permission.askedKey) { defaults.set(true, forKey: permission.askedKey) }
         let macOSRefused = permission == .inputMonitoring
             && IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeDenied
         return Self.status(

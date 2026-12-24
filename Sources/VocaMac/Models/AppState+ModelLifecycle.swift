@@ -104,6 +104,15 @@ extension AppState {
             }
         }
 
+        // A listed app opened, perhaps while the files downloaded: keep the
+        // choice and leave the load for when the pause ends.
+        if isAutoPaused {
+            VocaLogger.info(.appState, "Paused for an app: \(targetSize.displayName) loads when it quits")
+            if persistsSelection { selectedModelSize = targetSize.rawValue }
+            clearLoadingFlag(for: targetSize)
+            return
+        }
+
         // Mark the model as loading in the UI
         if let idx = availableModels.firstIndex(where: { $0.size == targetSize }) {
             availableModels[idx].isLoading = true
@@ -143,6 +152,7 @@ extension AppState {
                 }
             }
             let speech = transcriber
+            let loadLanguageKey = languageChangeKey
             let load = Task { try await speech.loadModel(name: modelName, folder: folderURL, onPhaseChange: onPhaseChange) }
             inFlightModelLoad = load
             defer { if inFlightModelLoad == load { inFlightModelLoad = nil } }
@@ -154,6 +164,7 @@ extension AppState {
             // CoreML has cached the compile even if a newer load supersedes
             // this one, so record it before any early return.
             CompiledModelRecord().recordLoad(targetSize)
+            loadedLanguageKey = loadLanguageKey
 
             // A newer loadModel started while we were waiting; leave UI to it.
             guard generation == loadGeneration else {
@@ -187,6 +198,7 @@ extension AppState {
             processMemoryAfterUnloadMB = nil
             VocaLogger.info(.appState, "Model ready: \(targetSize.displayName)")
             downloadVocabularyBoostIfUseful()
+            restartIdleUnloadTimer()
         } catch {
             // A newer load superseded this one; do not restore over it.
             guard generation == loadGeneration else {
@@ -210,6 +222,21 @@ extension AppState {
                 hadLoadedModel: hadLoadedModel,
                 originalFailureMessage: failureMessage
             )
+        }
+    }
+
+    /// Synchronize AppState's model metadata after a successful load.
+    func markModelActive(_ size: ModelSize) {
+        currentModel = nil
+        for i in availableModels.indices {
+            let matches = availableModels[i].size == size
+            availableModels[i].isActive = matches
+            availableModels[i].isLoading = false
+            availableModels[i].loadingStatus = "Loading…"
+            if matches {
+                availableModels[i].isDownloaded = modelManager.isModelDownloaded(size)
+                currentModel = availableModels[i]
+            }
         }
     }
 
@@ -242,17 +269,9 @@ extension AppState {
     func applyImportedSpeechModel() async {
         let importedChoice = selectedModelSize
         _ = try? await modelOperationSerializer.run { @MainActor [self] in
-            let imported = ModelSize(rawValue: importedChoice)
-            let usable = imported.flatMap { modelManager.isModelSupported($0) ? $0 : nil }
-                ?? currentModel?.size
-                ?? startupFallbackModel(for: imported ?? .tiny)
-            if usable.rawValue != importedChoice {
-                VocaLogger.warning(
-                    .appState,
-                    "Imported speech model \(importedChoice) can't run on this Mac; keeping \(usable.displayName)"
-                )
-            }
-            selectedModelSize = usable.rawValue
+            let usable = adoptImportedSpeechChoice(importedChoice)
+            // The load waits for the pause to end, and reads the choice then.
+            guard !isAutoPaused else { return }
             guard let loaded = currentModel?.size, loaded != usable else {
                 // Nothing loaded: the next dictation loads the choice. Same
                 // model: only the streaming encoder may need to change.
@@ -266,11 +285,29 @@ extension AppState {
             // A failed switch (memory, download, load) leaves the old model
             // loaded; the choice must name it, or recording choices would
             // follow an engine that isn't decoding.
-            if let stillLoaded = currentModel?.size, stillLoaded != usable {
+            // During a pause the choice stands and loads when the pause ends.
+            if !isAutoPaused, let stillLoaded = currentModel?.size, stillLoaded != usable {
                 VocaLogger.warning(.appState, "Couldn't switch to the imported \(usable.displayName); keeping \(stillLoaded.displayName)")
                 selectedModelSize = stillLoaded.rawValue
             }
         }
+    }
+
+    /// Save the imported speech model as the choice, or what replaces one
+    /// this Mac can't run.
+    private func adoptImportedSpeechChoice(_ importedChoice: String) -> ModelSize {
+        let imported = ModelSize(rawValue: importedChoice)
+        let usable = imported.flatMap { modelManager.isModelSupported($0) ? $0 : nil }
+            ?? currentModel?.size
+            ?? startupFallbackModel(for: imported ?? .tiny)
+        if usable.rawValue != importedChoice {
+            VocaLogger.warning(
+                .appState,
+                "Imported speech model \(importedChoice) can't run on this Mac; keeping \(usable.displayName)"
+            )
+        }
+        selectedModelSize = usable.rawValue
+        return usable
     }
 
     /// Queued behind any model operation in progress and decided only once it
@@ -304,15 +341,43 @@ extension AppState {
     /// the engine bakes that language into the loaded model (sherpa-onnx,
     /// Nemotron Unified, SenseVoice on the Neural Engine). Other engines
     /// take the language per transcription and need no reload.
+    ///
+    /// Decided once earlier model work finishes, as for "Transcribe as you
+    /// speak": a load already under way has read the old language, and one
+    /// that began after the change needs no second load.
     func reloadModelForLanguageChangeIfNeeded() async {
-        guard let size = currentModel?.size,
-              size.bindsLanguageAtLoadTime,
-              transcriber.isModelLoaded else {
+        _ = try? await modelOperationSerializer.run { @MainActor [self] in
+            guard let size = currentModel?.size,
+                  size.bindsLanguageAtLoadTime,
+                  transcriber.isModelLoaded, !isAutoPaused,
+                  loadedLanguageKey != languageChangeKey else {
+                return
+            }
+            VocaLogger.info(.appState, "Language changed to \(selectedLanguage) — reloading \(size.displayName)")
+            await performLoadModel(size)
+        }
+    }
+
+    /// Put imported model settings into use now rather than at the next idle
+    /// reload: the speech model, its language, the cleanup and Command Mode
+    /// models, and the idle timeout.
+    func applyImportedModelSettings() async {
+        restartIdleUnloadTimer()
+        await applyImportedSpeechModel()
+        // Always, so a later switch back to the old language counts as a
+        // change. A model already loaded with this one isn't loaded again.
+        await languageDidChange()
+        await syncCleanupAfterCommandEdit()
+    }
+
+    /// `syncTranscriptCleanup`, once a Command Mode edit that may be running
+    /// on cleanup's model has finished (`finishCommandModelUse`).
+    func syncCleanupAfterCommandEdit() async {
+        guard activeCommandEngine == nil else {
+            cleanupSyncAfterCommand = true
             return
         }
-
-        VocaLogger.info(.appState, "Language changed to \(selectedLanguage) — reloading \(size.displayName)")
-        await loadModel(size)
+        await syncTranscriptCleanup()
     }
 
     /// What a language change is judged by: the recognition language, and
@@ -364,7 +429,7 @@ extension AppState {
     func warmCleanupModel(
         for target: RunningAppSnapshot? = nil, codingAgentTerminal: RunningAppSnapshot? = nil
     ) async {
-        guard cleanupUsesLocalModel else { return }
+        guard cleanupUsesLocalModel, !isAutoPaused else { return }
         let target = target ?? frontmostAppResolver.styleTargetApp()
         let profile = nextWritingProfile
             ?? resolveWritingStyle(for: target, codingAgentTerminal: codingAgentTerminal).profile

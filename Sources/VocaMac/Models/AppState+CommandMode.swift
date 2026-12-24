@@ -747,8 +747,20 @@ extension AppState {
         let service = activeCommandService
         activeCommandEngine = nil
         activeCommandService = nil
+        defer {
+            // An import, or the end of a pause, waited for this edit.
+            if cleanupSyncAfterCommand {
+                cleanupSyncAfterCommand = false
+                Task { await syncTranscriptCleanup() }
+            }
+        }
         guard case .local(let kind) = engine else { return }
         commandModelIdleUnload?.cancel()
+        // "Pause for apps" began during the edit: it wants the memory back.
+        if isAutoPaused {
+            service?.unload()
+            return
+        }
         let usedOwnSlot = commandModelSlot != nil && service === commandModelSlot
         if cleanupUsesLocalModel, !usedOwnSlot {
             if kind != selectedCleanupModelKind {
@@ -765,6 +777,13 @@ extension AppState {
         // Nothing else needs the slot. Keep the model resident unless the
         // user asked for idle unloading: a fixed timer here dropped it behind
         // their back, and the reload could then be refused for memory.
+        scheduleCommandModelIdleUnload(usedOwnSlot: usedOwnSlot)
+    }
+
+    /// Free the Command Mode model after the idle timeout, replacing any
+    /// countdown already running. Does nothing with idle unloading off.
+    func scheduleCommandModelIdleUnload(usedOwnSlot: Bool) {
+        commandModelIdleUnload?.cancel()
         guard let delay = commandModelIdleUnloadDelay else { return }
         commandModelIdleUnload = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))

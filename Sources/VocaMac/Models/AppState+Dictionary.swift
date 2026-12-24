@@ -513,7 +513,7 @@ extension AppState {
                 return ScreenContextTerms.extract(from: text) { isKnownWord($0, language) }
             }
         }
-        if !websiteStyleBindings.isEmpty {
+        if !appliedWebsiteStyleBindings.isEmpty {
             screenDocumentURLTask = Task { @MainActor in
                 await reader.captureFrontmostDocumentURL()
             }
@@ -564,11 +564,17 @@ extension AppState {
         }
     }
 
+    /// The website rules in force: none while "Format text for each app" is
+    /// off, which promises every app the same text.
+    var appliedWebsiteStyleBindings: [WebsiteStyleBinding] {
+        writingStyleEnabled ? websiteStyleBindings : []
+    }
+
     /// A browser can navigate while transcription runs. Apply a website rule
     /// only when the output is still going to the host captured at recording
     /// start; a failed refresh is safer than formatting for a stale page.
     func revalidatedDocumentURL(_ capturedURL: URL?) async -> URL? {
-        guard !websiteStyleBindings.isEmpty,
+        guard !appliedWebsiteStyleBindings.isEmpty,
               let capturedURL,
               let reader = screenContextReader else { return nil }
         let refresh = Task { @MainActor in await reader.captureFrontmostDocumentURL() }

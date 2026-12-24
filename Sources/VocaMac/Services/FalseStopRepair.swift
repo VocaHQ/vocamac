@@ -59,11 +59,15 @@ enum FalseStopRepair {
         var searchFrom = 0
         // Left to right on the text as repaired so far, so in "milk. And
         // eggs. And bread." the second stop sees "milk and eggs" before it.
-        while let stop = candidateStops(in: current).first(where: { $0.markOffset >= searchFrom }) {
+        // Found again only after a join: a text whose stops all stay would
+        // otherwise be searched and aligned once per stop.
+        var stops = candidateStops(in: current)
+        var gaps = pauses?.gaps(in: current)
+        while let stop = stops.first(where: { $0.markOffset >= searchFrom }) {
             // The engine's own lowercase needs no pause: it says no sentence
             // started there whatever the timing.
             let vetoed = !stop.nextIsLowercase
-                && pauses.map { PauseEvidence.spokeThrough($0.gaps(in: current), wordEndingAt: stop.mark.upperBound) } == true
+                && gaps.map { PauseEvidence.spokeThrough($0, wordEndingAt: stop.mark.upperBound) } == true
             guard !vetoed, let join = decide(stop, in: current, terms: keptTerms, isKnownWord: isKnownWord) else {
                 searchFrom = stop.markOffset + 1
                 continue
@@ -76,6 +80,8 @@ enum FalseStopRepair {
             current = result as String
             searchFrom = stop.markOffset + (join.separator as NSString).length
             joined += 1
+            stops = candidateStops(in: current)
+            gaps = pauses?.gaps(in: current)
         }
         return Result(text: current, joined: joined)
     }

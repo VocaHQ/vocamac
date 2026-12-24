@@ -80,6 +80,10 @@ extension AppState {
             self?.handleDidWake()
         }
 
+        // Before the status sink: its first value arms the timer, which a
+        // helper that isn't running ignores, and an app opened and never
+        // used then kept its models loaded.
+        modelKeepAlive.start()
         $appStatus
             .sink { [weak self] status in
                 guard let self else { return }
@@ -94,8 +98,16 @@ extension AppState {
             }
             .store(in: &cancellables)
 
+        // A day can pass without a dictation, which is when retention runs.
+        NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.historyStore.applyRetention(self.historyRetention)
+            }
+            .store(in: &cancellables)
+
         autoPauseMonitor.start()
-        modelKeepAlive.start()
         sleepWakeMonitor.start()
         if !skipSystemIntegration {
             memoryPressureMonitor.start()
@@ -127,12 +139,25 @@ extension AppState {
         // itself (vocamac#400); a dictation started since wake is left alone.
         audioEngine.releaseIdleEngine()
         checkPermissions()
+        historyStore.applyRetention(historyRetention)
         if permissionManager.allPermissionsGranted {
             syncHotKeyConfiguration()
             restartHotKeyListenerIfNeeded()
         }
         if !isAutoPaused {
             modelKeepAlive.bump()
+        }
+    }
+
+    /// Start the idle countdown over with the current settings: after a model
+    /// loads outside a dictation, and when "Unload models when idle" or its
+    /// timeout changes. Waiting for the next dictation left a deadline from
+    /// the old timeout running, or none at all.
+    func restartIdleUnloadTimer() {
+        guard appStatus == .idle, !isAutoPaused else { return }
+        modelKeepAlive.bump()
+        if commandModelSlot?.isLoaded == true, activeCommandEngine == nil {
+            scheduleCommandModelIdleUnload(usedOwnSlot: true)
         }
     }
 
@@ -173,8 +198,16 @@ extension AppState {
     /// reloads the speech model (audio is captured while it loads). Nothing
     /// is unloaded mid-dictation or mid-edit: that would fail it, and the
     /// memory comes back moments later anyway.
+    ///
+    /// With "Unload models when idle" off, the user asked for the models to
+    /// stay loaded, so nothing is unloaded here either: to them it is the
+    /// same unload, whatever set it off.
     func handleMemoryPressure(_ level: MemoryPressureMonitor.Level) async {
         guard !isAutoPaused, activeCommandEngine == nil else { return }
+        guard modelKeepAliveEnabled else {
+            VocaLogger.info(.appState, "Memory pressure (\(level.rawValue)): keeping the models, idle unload is off")
+            return
+        }
         let commandSlotLoaded = commandModelSlot?.isLoaded ?? false
         guard transcriber.isModelLoaded || transcriptCleanup.isLoaded || commandSlotLoaded else { return }
         if appStatus != .idle || isCapturingAudio || isTranscribing || isLoadingModelForRecording {
@@ -188,6 +221,17 @@ extension AppState {
         if transcriber.isModelLoaded || transcriptCleanup.isLoaded {
             await unloadActiveModel(reason: .memoryPressure)
         }
+    }
+
+    /// Whether the speech model and the cleanup model can load at the same
+    /// time: both downloaded, and free memory for both with room to spare.
+    func startupFitsBothModels() -> Bool {
+        guard cleanupEndpoint.isLocal else { return false }
+        let speech = ModelSize(rawValue: selectedModelSize) ?? .tiny
+        let cleanup = selectedCleanupModelKind
+        guard modelManager.isModelDownloaded(speech), transcriptCleanup.isDownloaded(cleanup) else { return false }
+        let speechGB = CompiledModelRecord().hasLoaded(speech) ? speech.ramRequiredGB : speech.firstLoadRAMRequiredGB
+        return parallelStartupFits(speechGB + cleanup.descriptor.ramRequiredGB + Self.parallelStartupMarginGB)
     }
 
     /// Approximate RAM freed by the last unload, when both samples exist.
@@ -306,13 +350,34 @@ extension AppState {
             return
         }
         await unloadModelForAutoPause()
+        await unloadModelStillLoadingForAutoPause()
     }
 
+    /// Free every model for a listed app, not only the speech model: cleanup
+    /// and Command Mode models are as large, and neither the idle timer nor
+    /// memory pressure unloads anything during a pause.
     func unloadModelForAutoPause() async {
+        if activeCommandEngine == nil {
+            commandModelIdleUnload?.cancel()
+            commandModelSlot?.unload()
+        }
         if transcriber.isModelLoaded {
             await unloadActiveModel(reason: .autoPause)
         } else {
+            // Also retires a cleanup load still in progress.
+            transcriptCleanup.unload()
             lastModelUnloadReason = .autoPause
+        }
+    }
+
+    /// A model that was loading when the pause began wasn't there to unload.
+    /// Unload it once it arrives. A dictation waiting on the load does this
+    /// itself (`startRecording`).
+    private func unloadModelStillLoadingForAutoPause() async {
+        guard inFlightModelLoad != nil, !isLoadingModelForRecording else { return }
+        _ = try? await modelOperationSerializer.run { @MainActor [self] in
+            guard isAutoPaused, transcriber.isModelLoaded, !isTranscribing, !isCapturingAudio else { return }
+            await unloadActiveModel(reason: .autoPause)
         }
     }
 
@@ -328,13 +393,29 @@ extension AppState {
         }
     }
 
+    /// Prepare the launch model, with a dictation pressed meanwhile waiting on it.
+    func runStartupModelPreparation() async {
+        let preparation = Task<Void, Never> { @MainActor [weak self] in await self?.prepareStartupModel() }
+        startupModelPreparation = preparation
+        await preparation.value
+        startupModelPreparation = nil
+    }
+
     /// The listed apps quit: reload the model so the next dictation is ready.
     func handleAutoPauseCleared() async {
         autoPauseUnloadDeferred = false
         isAutoPaused = false
         autoPauseTriggerDisplayName = nil
         // Warm-reload so the next hotkey is ready (Linux behavior).
-        await ensureModelLoaded()
+        if startupSkippedForAutoPause {
+            // The app was open at launch, so the launch checks never ran:
+            // they pick a model this Mac can run, or the bundled Tiny.
+            startupSkippedForAutoPause = false
+            await runStartupModelPreparation()
+            if transcriptCleanupEnabled { await syncCleanupAfterCommandEdit() }
+        } else {
+            await ensureModelLoaded()
+        }
         modelKeepAlive.bump()
     }
 

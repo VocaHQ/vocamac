@@ -111,7 +111,7 @@ Former tab → page mapping:
 ### 4.2 Idle model unload
 
 - Arm when status returns to idle; cancel while recording/processing/auto-paused
-- On by default; default timeout 30 min (1–30 min options). Idle models are also unloaded when macOS reports memory pressure
+- On by default; default timeout 30 min (1–30 min options). Idle models are also unloaded when macOS reports memory pressure. Off keeps them loaded in both cases
 - Next dictation reloads; Performance/menu bar show unload reason and approx RSS drop
 
 ### 4.3 Sleep / wake
@@ -276,5 +276,5 @@ A reviewer can open Settings and:
 
 1. **Stats placement:** dedicated sidebar item (keep Mac lead).
 2. **Auto-pause matching:** bundle ID **or** process name.
-3. **Idle unload default:** on, 30 minutes (Linux keeps it opt-in). A menu bar app should not hold a speech model and a cleanup LLM all day; VocaMac also unloads idle models when macOS reports memory pressure.
+3. **Idle unload default:** on, 30 minutes (Linux keeps it opt-in). A menu bar app should not hold a speech model and a cleanup LLM all day; VocaMac also unloads idle models when macOS reports memory pressure, unless the setting is off.
 4. **Voice commands:** skip for now; revisit with a Whisper-friendly design.

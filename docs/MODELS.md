@@ -11,7 +11,7 @@ NVIDIA Parakeet TDT models running as CoreML on the Apple Neural Engine (via [Fl
 | Model | Size | Speed | Languages |
 |-------|------|-------|-----------|
 | **Parakeet Ultra** | ~632 MB | ⚡⚡⚡⚡⚡ | Parakeet v3 post-trained by moondream: more accurate at the same speed, same 25 European languages |
-| **Parakeet v3** | ~483 MB | ⚡⚡⚡⚡⚡ | 25 European languages + Japanese, auto-detected |
+| **Parakeet v3** | ~483 MB | ⚡⚡⚡⚡⚡ | 25 European languages, auto-detected |
 | **Parakeet Unified** | ~614 MB | ⚡⚡⚡⚡⚡ | English only, NVIDIA's newest Parakeet: punctuation, capitals, and numbers written as digits |
 | **Parakeet 110M** | ~227 MB | ⚡⚡⚡⚡⚡ | English only, smaller download and faster first load |
 | **Nemotron Unified** | ~626 MB | ⚡⚡⚡⚡⚡ | 25 European languages with punctuation and capitals: NVIDIA's multilingual build of Parakeet Unified ([OpenMDW-1.1](https://github.com/OpenMDW/OpenMDW/blob/main/1.1/LICENSE.OpenMDW-1.1)) |

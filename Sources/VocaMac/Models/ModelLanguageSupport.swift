@@ -5,6 +5,7 @@
 // model picker can be narrowed to the languages someone actually speaks.
 
 import Foundation
+import WhisperKit
 
 // MARK: - ModelLanguageCoverage
 
@@ -43,13 +44,27 @@ extension ModelSize {
     static let rumble2FlashLanguages: Set<String> = [
         "af", "ar", "bn", "bs", "ca", "ceb", "cs", "da", "de", "el", "en", "es", "eu", "fa", "fi",
         "fil", "fr", "hi", "hr", "hu", "id", "is", "it", "ja", "ko", "lt", "lv", "mk", "ms", "mt",
-        "nb", "nl", "pl", "pt", "ro", "ru", "sq", "sr", "sv", "th", "tr", "uk", "vi", "yue", "zh",
+        "nl", "no", "pl", "pt", "ro", "ru", "sq", "sr", "sv", "th", "tr", "uk", "vi", "yue", "zh",
     ]
 
     /// The 14 languages Cohere Transcribe 2.0 Nano speaks.
     static let cohereTranscribeNanoLanguages: Set<String> = [
         "ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh",
     ]
+
+    /// Every language Whisper was trained on. Cantonese came with Large v3.
+    static let whisperLanguages = Set(Constants.languages.values)
+
+    /// Every language code the model understands, for lists and search. Nil
+    /// for a model that runs on a server, which only the server can answer.
+    func understoodLanguages(systemLanguages: Set<String>?) -> Set<String>? {
+        guard !isRemotelyHosted else { return nil }
+        if let codes = ModelPickerCatalog.languageCodes(for: self, systemLanguages: systemLanguages) { return codes }
+        switch self {
+        case .tiny, .base, .small, .smallCompact, .medium: return Self.whisperLanguages.subtracting(["yue"])
+        default: return Self.whisperLanguages
+        }
+    }
 
     /// Languages this model transcribes.
     var languageCoverage: ModelLanguageCoverage {
@@ -247,7 +262,9 @@ enum ModelPickerCatalog {
         switch size.languageCoverage {
         case .broad:              return nil
         case .only(let codes):    return codes
-        case .system:             return systemLanguages ?? fallbackSystemLanguages
+        case .system:
+            // macOS says "nb" for the Norwegian the language list calls "no".
+            return systemLanguages.map { Set($0.map(SpokenLanguages.catalogCode(for:))) } ?? fallbackSystemLanguages
         }
     }
 
@@ -278,10 +295,18 @@ enum ModelPickerCatalog {
 
         // “whisper turbo”: every word must match, not the whole phrase in
         // one field (the name says “Large v3 Turbo”, the engine “Whisper”).
-        let words = needle.split(whereSeparator: \.isWhitespace)
+        let words = needle.split(whereSeparator: \.isWhitespace).map(String.init)
         if words.count > 1 {
-            return fields(of: size).contains { $0.lowercased().contains(needle) }
-                || words.allSatisfy { matches(size, search: String($0), systemLanguages: systemLanguages) }
+            if fields(of: size).contains(where: { $0.lowercased().contains(needle) }) { return true }
+            // “whisper haitian creole”: a name of two words is one thing.
+            var named = Set<Int>()
+            for index in words.indices.dropLast()
+            where understands(size, language: words[index] + " " + words[index + 1], systemLanguages: systemLanguages) {
+                named.formUnion([index, index + 1])
+            }
+            return words.indices.allSatisfy {
+                named.contains($0) || matches(size, search: words[$0], systemLanguages: systemLanguages)
+            }
         }
 
         if size.translatesToEnglish, "translates".hasPrefix(needle) || needle.hasPrefix("translat") {
@@ -292,11 +317,18 @@ enum ModelPickerCatalog {
 
         // A language name ("hindi") or code ("hi") finds the models that
         // speak it. Codes must match exactly: "hi" is inside "chinese".
-        let languageCodes = TranscriptionLanguage.catalog
-            .filter { $0.code != TranscriptionLanguage.auto.code }
-            .filter { $0.displayName.lowercased().hasPrefix(needle) || $0.code == needle }
-            .map(\.code)
-        return languageCodes.contains { fit(of: size, for: [$0], systemLanguages: systemLanguages).coversAll }
+        return understands(size, language: needle, systemLanguages: systemLanguages)
+    }
+
+    /// Whether the details list a language by this code or start of a name,
+    /// not only one that can be pinned. A server may know any language, so
+    /// it matches Whisper's.
+    private static func understands(_ size: ModelSize, language needle: String, systemLanguages: Set<String>?) -> Bool {
+        let codes = size.understoodLanguages(systemLanguages: systemLanguages) ?? ModelSize.whisperLanguages
+        return codes.contains {
+            $0 == needle || SpokenLanguages.catalogCode(for: $0) == needle
+                || SpokenLanguages.displayName(for: $0).lowercased().hasPrefix(needle)
+        }
     }
 
     private static func fields(of size: ModelSize) -> [String] {
@@ -435,14 +467,16 @@ enum SpokenLanguages {
     }
 
     /// System codes that name a catalog language differently.
-    private static let aliases = ["nb": "no", "nn": "no", "iw": "he", "in": "id"]
+    static func catalogCode(for code: String) -> String { aliases[code] ?? code }
+
+    private static let aliases = ["nb": "no", "nn": "no", "iw": "he", "in": "id", "jw": "jv"]
 
     private static func normalized(_ codes: [String]) -> [String] {
         let known = Set(TranscriptionLanguage.selectable.map(\.code))
         var seen = Set<String>()
         return codes
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-            .map { aliases[$0] ?? $0 }
+            .map(catalogCode(for:))
             .filter { known.contains($0) && seen.insert($0).inserted }
     }
 }

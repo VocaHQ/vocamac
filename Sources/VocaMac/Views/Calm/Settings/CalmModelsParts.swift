@@ -38,6 +38,8 @@ struct CalmPickCard: View {
     let onPick: () -> Void
     var onCancel: () -> Void = {}
     var onRetry: () -> Void = {}
+    /// Opens the model's details (its languages, memory and speed).
+    var onInfo: (() -> Void)?
 
     @Environment(\.calmPreviewInteraction) private var forced
     @Environment(\.isEnabled) private var isEnabled
@@ -49,10 +51,14 @@ struct CalmPickCard: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: CalmMetrics.Radius.panel, style: .continuous)
         VStack(alignment: .leading, spacing: 6) {
-            Text(kind)
-                .font(CalmFont.sf(12, weight: 600))
-                .foregroundStyle(CalmColor.muted)
-                .padding(.trailing, 26)
+            HStack(spacing: 2) {
+                Text(kind)
+                    .font(CalmFont.sf(12, weight: 600))
+                    .foregroundStyle(CalmColor.muted)
+                if let onInfo { CalmModelInfoButton(name: name, size: 22, action: onInfo) }
+            }
+            .frame(height: 16)
+            .padding(.trailing, 26)
             HStack(spacing: 10) {
                 CalmLogo(logo, box: 32)
                 (Text(name).font(CalmFont.sf(15.5, weight: 600)).foregroundStyle(CalmColor.ink)
@@ -96,6 +102,7 @@ struct CalmPickCard: View {
         .accessibilityHint(reason)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { onPick() }
+        .modifier(CalmModelInfoAction(action: onInfo))
     }
 
     @ViewBuilder
@@ -317,6 +324,36 @@ private struct CalmModelRowStack: _VariadicView_UnaryViewRoot {
     }
 }
 
+// MARK: - Details button
+
+/// The “i” on a model card or row. Always visible: details used to be only
+/// in the right-click menu, where few people found a model's languages.
+private struct CalmModelInfoButton: View {
+    let name: String
+    let size: CGFloat
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { CalmIcon(.info, size: size > 24 ? 15 : 13) }
+            .calmIconButton(size: size)
+            .help("Languages and details")
+            .accessibilityLabel("Details for \(name)")
+    }
+}
+
+/// The same for VoiceOver, where a card or row reads as one element.
+private struct CalmModelInfoAction: ViewModifier {
+    let action: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let action {
+            content.accessibilityAction(named: "Languages and details", action)
+        } else {
+            content
+        }
+    }
+}
+
 // MARK: - Model row
 
 /// The state on the right of a model row.
@@ -344,6 +381,7 @@ struct CalmModelRow<Menu: View>: View {
     let trailing: CalmModelRowTrailing
     let onPick: () -> Void
     var onCancel: () -> Void = {}
+    var onInfo: (() -> Void)?
     @ViewBuilder let menu: () -> Menu
 
     @Environment(\.calmPreviewInteraction) private var forced
@@ -376,6 +414,7 @@ struct CalmModelRow<Menu: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if isHovered || hasFocus { moreButton }
+            if let onInfo { CalmModelInfoButton(name: name, size: 28, action: onInfo) }
             trailingView
         }
         .padding(.vertical, 11)
@@ -403,6 +442,7 @@ struct CalmModelRow<Menu: View>: View {
         .accessibilityValue(accessibilityState)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { onPick() }
+        .modifier(CalmModelInfoAction(action: onInfo))
     }
 
     private var moreButton: some View {

@@ -289,7 +289,7 @@ final class CalmModelPicksTests: XCTestCase {
         XCTAssertEqual(CalmModelText.meta(.tiny, systemLanguages: nil), "99 languages · Fastest · basic")
         XCTAssertEqual(CalmModelText.meta(.base, systemLanguages: nil), "99 languages · Very fast · fair")
         XCTAssertEqual(CalmModelText.meta(.small, systemLanguages: nil), "99 languages · Fast · accurate")
-        XCTAssertEqual(CalmModelText.meta(.largeV3Compact, systemLanguages: nil), "99 languages · Slower · most accurate")
+        XCTAssertEqual(CalmModelText.meta(.largeV3Compact, systemLanguages: nil), "100 languages · Slower · most accurate")
         XCTAssertEqual(CalmModelText.meta(.customEndpoint, systemLanguages: nil), "Whisper-compatible · Depends on your server")
     }
 

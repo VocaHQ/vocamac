@@ -264,15 +264,21 @@ enum AppleSpeechEngine {
     /// Resolve a requested locale to one SpeechTranscriber supports.
     /// Falls back from an exact BCP-47 match to a same-language match.
     static func resolveSupportedLocale(matching locale: Locale) async -> Locale? {
-        let supported = await SpeechTranscriber.supportedLocales
+        bestMatch(for: locale, in: await SpeechTranscriber.supportedLocales)
+    }
+
+    /// The language setting calls Norwegian “no” where macOS says “nb”.
+    static func bestMatch(for locale: Locale, in supported: [Locale]) -> Locale? {
         if let exact = supported.first(where: {
             $0.identifier(.bcp47) == locale.identifier(.bcp47)
         }) {
             return exact
         }
-        return supported.first {
-            $0.language.languageCode == locale.language.languageCode
-        }
+        let wanted = locale.language.languageCode
+        if let same = supported.first(where: { $0.language.languageCode == wanted }) { return same }
+        // Only the general “no”: Nynorsk (“nn”) is another written standard.
+        guard wanted?.identifier == "no" else { return nil }
+        return supported.first { $0.language.languageCode?.identifier == "nb" }
     }
 
     /// The words of a result with their audio time ranges and confidences,

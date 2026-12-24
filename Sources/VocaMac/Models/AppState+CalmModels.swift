@@ -111,7 +111,9 @@ enum CalmModelText {
     /// “English”, “English, French, German, Spanish”, “English, Chinese and 3 more”.
     static func languages(_ size: ModelSize, systemLanguages: Set<String>?) -> String {
         switch size.languageCoverage {
-        case .broad: return size.isRemotelyHosted ? "Whisper-compatible" : "99 languages"
+        case .broad:
+            guard let codes = size.understoodLanguages(systemLanguages: nil) else { return "Whisper-compatible" }
+            return "\(codes.count) languages"
         case .system: return "Languages set by macOS"
         case .only(let codes):
             if codes == ModelSize.parakeetV3Languages { return "25 European languages" }
@@ -125,14 +127,34 @@ enum CalmModelText {
         }
     }
 
-    /// The languages, long, with the ones the user speaks named: “25
-    /// European languages, including English and German”.
-    static func languagesInDetail(_ size: ModelSize, spoken: [String], systemLanguages: Set<String>?) -> String {
-        let short = languages(size, systemLanguages: systemLanguages)
-        if case .only(let codes) = size.languageCoverage, codes.count <= 4 { return short }
-        let covered = ModelPickerCatalog.fit(of: size, for: spoken, systemLanguages: systemLanguages).covered
-        guard !covered.isEmpty else { return short }
-        return "\(short), including \(SpokenLanguages.list(covered))"
+    /// Every language the model understands, by name, with the ones the user
+    /// speaks first.
+    static func allLanguages(_ size: ModelSize, spoken: [String], systemLanguages: Set<String>?) -> [String] {
+        let codes = size.understoodLanguages(systemLanguages: systemLanguages) ?? []
+        let mine = spoken.filter(codes.contains)
+        return mine.map(SpokenLanguages.displayName(for:)) + orderedNames(codes.subtracting(mine))
+    }
+
+    /// The full language list as the details dialog writes it, or nil when
+    /// the model depends on a server.
+    static func languageList(_ size: ModelSize, spoken: [String], systemLanguages: Set<String>?) -> String? {
+        guard !size.isRemotelyHosted else { return nil }
+        let names = allLanguages(size, spoken: spoken, systemLanguages: systemLanguages).joined(separator: ", ")
+        return isUnconfirmed(size, systemLanguages: systemLanguages)
+            ? "macOS hasn’t said which languages it has on this Mac. Usually: \(names)" : names
+    }
+
+    /// Apple Speech's languages are macOS's to say, and it hasn't answered.
+    static func isUnconfirmed(_ size: ModelSize, systemLanguages: Set<String>?) -> Bool {
+        size.languageCoverage == .system && systemLanguages == nil
+    }
+
+    /// Why a model needs to be told the language, or nil when it can tell.
+    static func switching(_ size: ModelSize) -> String? {
+        if size == .appleSpeech {
+            return "One language per dictation: the one you choose, or your Mac’s language on Auto-detect."
+        }
+        return size.needsOneLanguage ? "One language per dictation. It can’t follow a change mid-sentence." : nil
     }
 
     /// English first, then the rest by name.
@@ -180,7 +202,7 @@ enum CalmModelText {
     /// “Doesn't understand German”, when the model misses a spoken language.
     static func misfit(_ size: ModelSize, spoken: [String], systemLanguages: Set<String>?) -> String? {
         let fit = ModelPickerCatalog.fit(of: size, for: spoken, systemLanguages: systemLanguages)
-        guard !fit.coversAll else { return nil }
+        guard !fit.coversAll, !isUnconfirmed(size, systemLanguages: systemLanguages) else { return nil }
         return "Doesn’t understand \(SpokenLanguages.list(fit.missing))"
     }
 
@@ -315,8 +337,8 @@ struct CalmModelPick<Model: Hashable>: Hashable {
 ///   Mac, on this Mac (not a server), and fits the memory share (or, when
 ///   none fits, the lightest). Recommended and Lightest skip “basic”
 ///   models (Whisper Tiny) unless nothing better understands the languages.
-///   Models that tie prefer the one in use, then one already downloaded,
-///   then the smaller download, so English and German get Parakeet v3
+///   Models that tie prefer the one in use, then the onboarding
+///   suggestion, then one already downloaded, then the smaller download, so English and German get Parakeet v3
 ///   rather than the larger Parakeet Ultra.
 /// - Writing AI: Recommended = the model suggested for this Mac's memory
 ///   (Ministral 3 3B from 16 GB) · Lightest = Qwen 2.5 0.5B · Best quality =
@@ -356,7 +378,10 @@ enum CalmModelPicks {
         )
         let decent = eligible.filter { CalmModelText.accuracyTier($0) >= fairTier }
         let everyday = decent.isEmpty ? eligible : decent
-        let ties = SpeechTieBreak(models: models)
+        let suggested = OnboardingModelGuidance.recommendation(
+            for: languages, availableModels: models, systemLanguages: systemLanguages, memoryGB: memoryGB
+        )?.model
+        let ties = SpeechTieBreak(models: models, suggested: suggested)
         let rankings: [(CalmPickSlot, [ModelSize])] = [
             (.recommended, everyday.sorted { fastestFirst($0, $1, ties) }),
             (.lightest, everyday.sorted { lightestFirst($0, $1, ties) }),
@@ -369,18 +394,22 @@ enum CalmModelPicks {
     private static let fairTier = 1
 
     /// What settles a tie between equally good models: the one in use, then
-    /// one already on this Mac, then the smaller download.
+    /// the one onboarding suggests (it goes by measured errors, so English
+    /// gets Parakeet Unified here too, not the smaller v3), then one already on this Mac, then the smaller download.
     private struct SpeechTieBreak {
         let inUse: Set<ModelSize>
         let downloaded: Set<ModelSize>
+        let suggested: ModelSize?
 
-        init(models: [WhisperModelInfo]) {
+        init(models: [WhisperModelInfo], suggested: ModelSize?) {
+            self.suggested = suggested
             inUse = Set(models.filter { $0.isActive || $0.isLoading }.map(\.size))
             downloaded = Set(models.filter(\.isDownloaded).map(\.size))
         }
 
         func prefers(_ lhs: ModelSize, _ rhs: ModelSize) -> Bool {
             if inUse.contains(lhs) != inUse.contains(rhs) { return inUse.contains(lhs) }
+            if (lhs == suggested) != (rhs == suggested) { return lhs == suggested }
             if downloaded.contains(lhs) != downloaded.contains(rhs) { return downloaded.contains(lhs) }
             if lhs.fileSizeBytes != rhs.fileSizeBytes { return lhs.fileSizeBytes < rhs.fileSizeBytes }
             return lhs.rawValue < rhs.rawValue

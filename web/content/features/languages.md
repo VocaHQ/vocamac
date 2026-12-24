@@ -16,7 +16,7 @@ VocaMac's stable Whisper path supports automatic detection plus 43 language hint
 
 The underlying Whisper model was trained on more languages than VocaMac exposes as manual settings. The website describes the picker users can actually use, not a larger training-data figure.
 
-This page covers Whisper. Parakeet, Apple Speech, and the specialized ONNX models have their own language sets, listed in the model table on the home page.
+This page covers Whisper. Parakeet, Apple Speech, and the specialized ONNX models have their own language sets, listed in the model table on the home page. In the app, the "i" button on a model lists every language it understands.
 
 ## Automatic or chosen
 

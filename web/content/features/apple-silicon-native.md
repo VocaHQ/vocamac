@@ -24,7 +24,7 @@ This boundary makes VocaMac useful when you want local speech processing or need
 
 ## Model Choices
 
-The Whisper catalog includes Tiny, Base, Small, compact Large v3, Distil Large, and Large v3 Latest; Parakeet and the specialized models are listed under [Speech Engines](/features/speech-engines/). Smaller models generally need less disk space and memory; larger models may improve accuracy while taking longer to download and process.
+The Whisper catalog includes Tiny, Base, Small, Large v3 Turbo (Compact), and Large v3 (Compact); Parakeet and the specialized models are listed under [Speech Engines](/features/speech-engines/). Smaller models generally need less disk space and memory; larger models may improve accuracy while taking longer to download and process.
 
 Start with a smaller model if you are checking the workflow or have limited disk space. Move up the catalog when accuracy matters and your Mac has enough headroom. The Settings screen shows the current download state and lets you switch the selected model.
 

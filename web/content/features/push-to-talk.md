@@ -51,7 +51,7 @@ You can change your hotkey anytime in **Settings → Dictation**.
 ## Set Up Push-to-Talk on Your Mac
 
 1. **Install VocaMac** with Homebrew or the signed DMG, then open it. It lives in the menu bar, not the Dock.
-2. **Grant three permissions** when asked: Microphone (to hear you), Input Monitoring (to notice the hotkey from any app), and Accessibility (to type the transcript at your cursor). Onboarding walks you through each one in System Settings → Privacy and Security.
+2. **Grant three permissions** when asked: Microphone (to hear you), Input Monitoring (to notice the hotkey from any app), and Accessibility (to type the transcript at your cursor). Onboarding walks you through each one in System Settings → Privacy and Security. On macOS 27.3 or later, Accessibility is called **System and App Protection Override** there.
 3. **Pick a speech model.** Onboarding recommends one for your Mac's memory; the first download needs an internet connection, and after that transcription runs on your Mac.
 4. **Hold Right Option, say a sentence, let go.** The words land wherever your cursor is.
 

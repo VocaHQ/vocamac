@@ -4,8 +4,8 @@
 # never touches this file, so keep this copy in sync by hand when anything
 # other than the version changes.
 cask "vocamac" do
-  version "1.3.2"
-  sha256 "a2709c71c4612db7e3785a1ce6de1f29a9901782e075e86a70ad714b04100369"
+  version "1.4.0"
+  sha256 "264c4de1d3cfd22b0b82940ab41307d4dc7f1c2e9b84cf15c0e2c2005d215a08"
 
   url "https://github.com/VocaHQ/vocamac/releases/download/v#{version}/VocaMac-#{version}-arm64.dmg"
   name "VocaMac"

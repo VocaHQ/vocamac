@@ -30,7 +30,7 @@ VocaMac includes multiple Whisper models, each offering different tradeoffs betw
 
 The Base model is a small download and transcribes quickly. It is useful for quick notes or when speed and disk space matter more than maximum accuracy.
 
-Small, compact Large, and Distil variants offer different accuracy and speed trade-offs. Choose among the models shown in Settings rather than assuming every legacy Whisper size is part of the stable catalog.
+Small and the compact Large variants offer different accuracy and speed trade-offs. Choose among the models shown in Settings rather than assuming every legacy Whisper size is part of the stable catalog.
 
 The model management interface shows how much disk space each model uses. Download the models you want, switch the selected model from Settings, and delete downloaded models you no longer need.
 

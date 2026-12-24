@@ -3,22 +3,25 @@
 # Status and OS floor follow VocaHQ/vocahq PRODUCT.md:
 # Available now, macOS 14+ Apple Silicon, Homebrew or DMG, AGPL-3.0.
 # Available now was verified against VocaHQ/vocahq PRODUCT.md.
-# Version/artifact figures were verified against the tagged v1.3.2 release.
+# Version/artifact figures were verified against the tagged v1.4.0 release.
 # Re-verify this file before publishing a website change.
 #
-# Verified: 2026-12-01 against v1.3.2 and its tagged release assets.
+# Verified: 2026-12-24 against v1.4.0 and its tagged release assets.
 
 [stable]
-version = "1.3.2"
-tag = "v1.3.2"
+version = "1.4.0"
+tag = "v1.4.0"
 status = "Available now"
-released = "2026-11-30"
-releaseURL = "https://github.com/VocaHQ/vocamac/releases/tag/v1.3.2"
+released = "2026-12-24"
+releaseURL = "https://github.com/VocaHQ/vocamac/releases/tag/v1.4.0"
 releasesURL = "https://github.com/VocaHQ/vocamac/releases"
 latestURL = "https://github.com/VocaHQ/vocamac/releases/latest"
-dmg = "VocaMac-1.3.2-arm64.dmg"
-dmgURL = "https://github.com/VocaHQ/vocamac/releases/download/v1.3.2/VocaMac-1.3.2-arm64.dmg"
-dmgSize = "115 MB"
+dmg = "VocaMac-1.4.0-arm64.dmg"
+dmgURL = "https://github.com/VocaHQ/vocamac/releases/download/v1.4.0/VocaMac-1.4.0-arm64.dmg"
+dmgSize = "116 MB"
+# The version the screenshots and clips were rendered from. Bump it only when
+# they are rendered again.
+renders = "1.3.2"
 
 [requirements]
 os = "macOS 14 Sonoma or later"
@@ -28,7 +31,7 @@ archNote = "Apple Silicon only. There is no supported Intel build."
 signing = "Developer ID signed and notarized by Apple"
 permissions = ["Microphone", "Accessibility", "Input Monitoring"]
 
-# Languages that can actually be pinned in Settings in v1.3.2, verified against
+# Languages that can actually be pinned in Settings in v1.4.0, verified against
 # TranscriptionLanguage.selectable in TranscriptionLanguage.swift.
 # The Whisper model is trained on ~99 languages, but only these are selectable,
 # so the site must not claim "99+ languages".
@@ -44,7 +47,7 @@ runtime = "CoreML"
 modelRepo = "argmaxinc/whisperkit-coreml"
 modelRepoURL = "https://huggingface.co/argmaxinc/whisperkit-coreml"
 
-# The WhisperKit model picker shown in Settings in v1.3.2 (ModelSize.standardCatalog).
+# The WhisperKit model picker shown in Settings in v1.4.0 (ModelSize.standardCatalog).
 # size/ram are the values the app itself reports (fileSizeDescription and the
 # loaded ramRequiredGB from ModelRAMFit, #311).
 [[models]]
@@ -88,36 +91,12 @@ quality = "Excellent"
 note = "The best accuracy-per-second trade-off for most people."
 
 [[models]]
-id = "distil-large-v3-compact"
-name = "Distil Large v3 (Compact)"
-size = "595 MB"
-ram = "2 GB"
-quality = "Excellent"
-note = "Distilled for speed. English-focused."
-
-[[models]]
-id = "distil-large-v3-turbo"
-name = "Distil Large v3 Turbo"
-size = "607 MB"
-ram = "2 GB"
-quality = "Excellent"
-note = "The fastest of the distilled variants."
-
-[[models]]
-id = "large-v3-latest-compact"
-name = "Large v3 Latest (Compact)"
-size = "627 MB"
-ram = "2 GB"
+id = "large-v3-compact"
+name = "Large v3 (Compact)"
+size = "948 MB"
+ram = "3 GB"
 quality = "Best"
-note = "Full large-model accuracy, compressed."
-
-[[models]]
-id = "large-v3-latest"
-name = "Large v3 Latest"
-size = "1.6 GB"
-ram = "3.5 GB"
-quality = "Best"
-note = "Highest accuracy. The largest download."
+note = "The original Large v3, compressed. Translates to English; slower than Turbo."
 
 [[models]]
 id = "voca-hinglish"
@@ -127,7 +106,7 @@ ram = "1.5 GB"
 quality = "Best for Hindi"
 note = "Writes Hindi speech in Roman script (Hinglish). Fine-tuned from Oriserve's Whisper Hindi2Hinglish Apex."
 
-# Additional engines and models in v1.3.2. Sizes and notes follow the shipped
+# Additional engines and models in v1.4.0. Sizes and notes follow the shipped
 # catalogs in WhisperModel.swift and SherpaModelCatalog.swift.
 [[releaseModels]]
 id = "parakeet-ultra"
@@ -144,25 +123,11 @@ size = "483 MB"
 note = "Fastest engine. 25 European languages, auto-detected."
 
 [[releaseModels]]
-id = "parakeet-redux"
-name = "Parakeet Redux"
-engine = "Parakeet"
-size = "220 MB"
-note = "Parakeet v3's 25 European languages in under half the download. macOS 15 or later."
-
-[[releaseModels]]
 id = "parakeet-unified"
 name = "Parakeet Unified"
 engine = "Parakeet"
 size = "614 MB"
 note = "English only. NVIDIA's newest Parakeet: punctuation, capitals, and numbers as digits."
-
-[[releaseModels]]
-id = "parakeet-v2"
-name = "Parakeet v2"
-engine = "Parakeet"
-size = "464 MB"
-note = "Fastest engine. English only, highest recall."
 
 [[releaseModels]]
 id = "nemotron-unified"
@@ -200,25 +165,18 @@ size = "142 MB"
 note = "CPU-only. Low-RAM Macs, English."
 
 [[releaseModels]]
-id = "sense-voice"
-name = "SenseVoice"
-engine = "sherpa-onnx"
-size = "241 MB"
-note = "CPU-only. Chinese, Japanese, Korean, Cantonese, English."
-
-[[releaseModels]]
 id = "sense-voice-neural-engine"
 name = "SenseVoice Neural Engine"
 engine = "FluidAudio"
 size = "240 MB"
-note = "SenseVoice on the Neural Engine: faster, and up to 30 s in one pass."
+note = "Chinese, Japanese, Korean, Cantonese, English. Up to 30 s in one pass."
 
 [[releaseModels]]
-id = "gigaam-v3"
-name = "GigaAM v3"
+id = "gigaam-v4"
+name = "GigaAM v4"
 engine = "sherpa-onnx"
-size = "225 MB"
-note = "CPU-only. Russian, with punctuation."
+size = "248 MB"
+note = "CPU-only. Russian and English, with punctuation."
 
 [[releaseModels]]
 id = "qwen3-asr-0.6b"
@@ -226,6 +184,20 @@ name = "Qwen3 ASR 0.6B"
 engine = "sherpa-onnx"
 size = "1 GB"
 note = "CPU-only. 30 languages, including Hindi, Arabic, and Thai."
+
+[[releaseModels]]
+id = "rumble-2-flash"
+name = "Rumble-2-Flash"
+engine = "sherpa-onnx"
+size = "659 MB"
+note = "CPU-only. 45 languages, including Hindi, Bengali, and Cantonese. New, and not yet measured in VocaMac's tests."
+
+[[releaseModels]]
+id = "cohere-transcribe-2-nano"
+name = "Cohere Transcribe 2.0 Nano"
+engine = "FluidAudio"
+size = "454 MB"
+note = "14 languages on the Neural Engine, detected automatically. New, and not yet measured in VocaMac's tests."
 
 [[releaseModels]]
 id = "cohere-transcribe"

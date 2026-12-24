@@ -103,10 +103,10 @@ Two features can send data elsewhere, and both are off until you set them up:
 
 | Engine | Best for | Runs on |
 |---|---|---|
-| **Parakeet** (recommended) | Fastest dictation, in English or 25 European languages | Neural Engine |
+| **Parakeet** (recommended) | Fastest dictation, in English or 25 European languages. The same engine runs SenseVoice (Chinese, Japanese, Korean) and Cohere Transcribe 2.0 Nano (14 languages) | Neural Engine |
 | **Whisper** | The most languages, and translation to English | Neural Engine and GPU |
 | **Apple Speech** | Built into macOS 26 and later; language packs may download on first use | On device, managed by macOS |
-| **Specialized** (Moonshine, SenseVoice, GigaAM, Qwen3 ASR, Cohere Transcribe) | Low-memory Macs; Chinese, Japanese, Korean, or Russian; or the highest accuracy in one of Cohere's 14 languages | CPU |
+| **Specialized** (Moonshine, GigaAM, Qwen3 ASR, Rumble-2-Flash, Cohere Transcribe) | Low-memory Macs; Russian; 30 to 45 languages in one model; or the highest accuracy in one of Cohere's 14 languages | CPU |
 
 Sizes, languages, and the full list are in [docs/MODELS.md](docs/MODELS.md).
 
@@ -199,7 +199,7 @@ VocaMac is the macOS member of [Voca](https://vocahq.com).
 
 | Platform | Project | Status |
 |---|---|---|
-| macOS | [VocaMac](https://github.com/VocaHQ/vocamac) | Stable (`v1.3.2`) |
+| macOS | [VocaMac](https://github.com/VocaHQ/vocamac) | Stable (`v1.4.0`) |
 | Linux | [VocaLinux](https://github.com/VocaHQ/vocalinux) | Available now (`v0.16.0`) |
 | Windows | [VocaWin](https://github.com/VocaHQ/vocawin) | Beta (unsigned `v0.1.0-beta.1`) |
 | Phone | [VocaPhone](https://github.com/VocaHQ/vocaphone) | Android beta, iOS [TestFlight](https://testflight.apple.com/join/wd85wQ3W) |

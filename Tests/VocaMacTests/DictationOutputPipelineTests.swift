@@ -570,10 +570,18 @@ final class DictationOutputPipelineTests: XCTestCase {
             ("Yes we can, uh, we should.", "Yes we can, we should."),
             ("I did this, uh, when it broke.", "I did this, when it broke."),
             ("Bring apples, um, oranges, and pears.", "Bring apples, oranges, and pears."),
+            ("I bought this, uh, not that.", "I bought this, not that."),
+            // No space beside the comma to take its place.
+            ("We need to,uh, water the plants.", "We need to water the plants."),
         ]
         for (input, expected) in cases {
             XCTAssertEqual(WritingStyleEngine.removeHesitations(input).text, expected, input)
         }
+        // The rules are English; German needs the comma before a clause.
+        XCTAssertEqual(
+            WritingStyleEngine.removeOtherLanguageHesitations("Das ist etwas, was, ähm, das Kind mag.", language: "de").text,
+            "Das ist etwas, was, das Kind mag."
+        )
     }
 
     func testOtherLanguagesLoseOnlyUniversalHesitations() {

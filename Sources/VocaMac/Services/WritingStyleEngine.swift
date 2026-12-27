@@ -101,7 +101,8 @@ enum WritingStyleEngine {
         case .leaveAsIs:
             break
         case .stripTrailingPeriod:
-            result = DictationOutputFormatter.stripTrailingPeriod(result)
+            // In a command or a path "etc." is a name with a dot added.
+            result = DictationOutputFormatter.stripTrailingPeriod(result, keepsAbbreviations: !rules.pathStitching)
         case .ensurePeriod:
             result = DictationOutputFormatter.ensureTerminalPeriod(result)
         }
@@ -198,7 +199,7 @@ enum WritingStyleEngine {
         guard let expression = hesitationWordExpression else { return (text, false) }
         let ranges = expression.matches(in: text, range: NSRange(text.startIndex..., in: text)).map(\.range)
         guard !ranges.isEmpty else { return (text, false) }
-        return (removeWordRuns(ranges, from: text, prose: prose), true)
+        return (removeWordRuns(ranges, from: text, prose: prose, isEnglish: true), true)
     }
 
     // MARK: - Hesitations in other languages
@@ -601,7 +602,13 @@ enum WritingStyleEngine {
     /// With `prose` off (Code and Terminal) nothing but the deletion happens:
     /// a command's case and punctuation are data, so "Um git push" becomes
     /// "git push", never "Git push".
-    static func removeWordRuns(_ ranges: [NSRange], from text: String, prose: Bool = true) -> String {
+    ///
+    /// `isEnglish` also drops a comma that only set the removed word off
+    /// (`OrphanedComma`). Its rules are English: German "was" is no verb, and
+    /// the comma after it is required.
+    static func removeWordRuns(
+        _ ranges: [NSRange], from text: String, prose: Bool = true, isEnglish: Bool = false
+    ) -> String {
         let result = NSMutableString(string: text)
         func character(_ index: Int) -> Character {
             Character(UnicodeScalar(result.character(at: index)) ?? " ")
@@ -657,9 +664,12 @@ enum WritingStyleEngine {
                 if last >= 0, !".!?…".contains(character(last)) {
                     result.insert(String(terminal), at: last + 1)
                 }
-            } else if previous > 0, character(previous) == ",",
+            } else if isEnglish, previous > 0, character(previous) == ",",
                       commaBelongedToRemovedWord(at: previous, in: result) {
-                result.deleteCharacters(in: NSRange(location: previous, length: 1))
+                // "to,uh, water" leaves no space beside the comma.
+                let next = previous + 1
+                let spaced = next < result.length && isHorizontalSpace(result.character(at: next))
+                result.replaceCharacters(in: NSRange(location: previous, length: 1), with: spaced ? "" : " ")
             }
         }
         return result as String

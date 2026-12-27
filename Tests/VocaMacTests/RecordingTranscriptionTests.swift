@@ -661,6 +661,11 @@ extension RecordingTranscriptionTests {
         XCTAssertEqual(split("We ran out of flour.", "We ran out of flour, so we baked nothing."), "We ran out of flour,")
         XCTAssertNil(split("We ran out of flour.", "We ran out of flour. So we baked nothing."), "both heard a stop")
         XCTAssertNil(split("We ran out of flour.", "We ran out of flour So we baked nothing."), "a capital starts a sentence")
+        XCTAssertNil(split("Can we go?", "“Can we go?” she asked."), "the mark is inside the quotes")
+        XCTAssertNil(
+            split("We packed red green cups plates bowls.", "We packed blue white cups plates bowls and left."),
+            "too many other words changed to trust the alignment"
+        )
         XCTAssertNil(split("Let's meet at 5 p.m.", "Let's meet at 5 pm and talk."), "the dot is the abbreviation's")
     }
 

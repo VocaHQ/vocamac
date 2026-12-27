@@ -65,5 +65,7 @@ enum OrphanedComma {
         "is", "are", "was", "were", "has", "have", "had", "can", "could", "will", "would", "should", "may",
         "might", "must", "do", "does", "did", "in", "on", "at", "with", "from", "by", "as", "please", "also",
         "just", "you",
+        // "I bought this, uh, not that."
+        "not",
     ]
 }

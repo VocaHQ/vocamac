@@ -179,12 +179,12 @@ extension AppState {
         DictionaryEditing.items(terms: vocabularyTerms, replacements: wordReplacements, filter: filter, query: query)
     }
 
-    /// Whether the Dictionary shows the Parakeet vocabulary boost row: only
-    /// with a model that can use it selected, and once there is vocabulary (or the model is
-    /// already on this Mac, so it can be removed).
+    /// Whether the Dictionary shows the Parakeet vocabulary boost row: with a
+    /// Parakeet model that can use it once there is vocabulary, and with any
+    /// of them while the model is on this Mac, so it can be removed.
     var showsVocabularyBoostOption: Bool {
-        ModelSize(rawValue: selectedModelSize)?.reportsWordTimings == true
-            && (!vocabularyTerms.isEmpty || vocabularyBoostStatus == .ready)
+        guard let model = ModelSize(rawValue: selectedModelSize), model.engine == .parakeet else { return false }
+        return vocabularyBoostStatus == .ready || (model.reportsWordTimings && !vocabularyTerms.isEmpty)
     }
 
     func checkVocabularyTerm(_ word: String, editing: String? = nil) -> DictionaryEntryCheck {

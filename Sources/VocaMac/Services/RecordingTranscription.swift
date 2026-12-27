@@ -972,7 +972,11 @@ extension IncrementalAudioTranscriber {
         let heard = Array(decodedWords[alignment.decodedStart..<alignment.decodedEnd])
         let kept = Array(previousWords[alignment.previousStart...])
         guard revision(of: kept, heard: heard) != nil else {
-            return (newText, withoutFalseStop(previousWords, heard: heard, newText: newText))
+            // Also nil when the decodes disagree on too many words. Then the
+            // piece keeps its text and its timings, which would be replaced
+            // together with it.
+            let sameWords = kept.map(OverlapDeduplication.normalized) == heard.map(OverlapDeduplication.normalized)
+            return (newText, sameWords ? withoutFalseStop(previousWords, heard: heard, newText: newText) : nil)
         }
         // Keep the piece's own words up to the first real change: the merged
         // decode starts at the context, and capitalizes whatever word it
@@ -999,7 +1003,8 @@ extension IncrementalAudioTranscriber {
               ".?!".contains(mark), !last.hasSuffix(".."),
               !SentenceAbbreviations.isNonTerminal(Substring(last)),
               OverlapDeduplication.normalized(last) == OverlapDeduplication.normalized(heardLast),
-              let heardMark = heardLast.last, !".?!…".contains(heardMark),
+              // The mark inside a closing quote: "“Can we go?” she asked."
+              let heardMark = heardLast.last(where: { !"\"'”’»)]".contains($0) }), !".?!…".contains(heardMark),
               newText.first(where: \.isLetter)?.isLowercase == true else { return nil }
         // "flour," when the merged decode heard a comma there.
         let comma = ",;:".contains(heardMark) ? String(heardMark) : ""

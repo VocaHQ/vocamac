@@ -39,4 +39,9 @@ final class OrphanedCommaTests: XCTestCase {
         XCTAssertFalse(isOrphaned("", "oranges"))
         XCTAssertFalse(isOrphaned("the", ""))
     }
+
+    func testToBeClearKeepsItsComma() {
+        XCTAssertFalse(OrphanedComma.isOrphaned(before: "call", next: "to", following: "be"))
+        XCTAssertTrue(OrphanedComma.isOrphaned(before: "call", next: "to", following: "ask"))
+    }
 }

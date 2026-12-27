@@ -649,7 +649,7 @@ struct CalmVocabularyBoostRow: View {
                 Button("Try again") { appState.downloadVocabularyBoost() }.calmButton(.secondary)
             case .downloading:
                 CalmSpinner()
-            case .ready:
+            case .ready, .removalFailed:
                 Button("Remove") { appState.removeVocabularyBoost() }.calmButton(.secondary)
             }
         }
@@ -670,6 +670,8 @@ struct CalmVocabularyBoostRow: View {
                 : "The selected model can't use it. Remove it to free 98 MB, or keep it for a Parakeet model.")
         case .failed(let message):
             CalmInlineNotice("Download failed: \(message)", tone: .warning)
+        case .removalFailed(let message):
+            CalmInlineNotice("Couldn't remove it: \(message)", tone: .warning)
         }
     }
 }

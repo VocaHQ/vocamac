@@ -57,7 +57,11 @@ enum OrphanedComma {
     private static let asideOpeners: Set<String> = [
         "like", "well", "so", "but", "because", "yeah", "yes", "no", "okay", "ok", "right", "let's",
     ]
-    private static let asides: Set<String> = ["you know", "you see", "i mean", "i guess", "for example", "for instance"]
+    private static let asides: Set<String> = [
+        "you know", "you see", "i mean", "i guess", "for example", "for instance",
+        // "to be clear", "to be honest".
+        "to be",
+    ]
 
     /// Words that start a clause rather than name a thing.
     private static let clauseWords: Set<String> = [

@@ -477,7 +477,7 @@ struct DictationOutputPipeline {
         // Terminal "right" or "so" may be part of a command.
         if profile.cleanup == .inherit, effectiveLevel.removesHesitations, profile.format.supportsWording,
            let fillers = options.dictionary?.removedWords, !fillers.isEmpty {
-            let removal = PersonalFillers.remove(fillers, from: input)
+            let removal = PersonalFillers.remove(fillers, from: input, isEnglish: isEnglishText)
             // Never the whole dictation: "Actually." on its own is an answer.
             if removal.removed > 0, !removal.text.isEmpty {
                 input = removal.text

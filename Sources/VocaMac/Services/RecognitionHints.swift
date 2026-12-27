@@ -85,7 +85,18 @@ enum VocabularyBoostStatus: Equatable {
     case notDownloaded
     case downloading
     case ready
+    /// The download failed.
     case failed(String)
+    /// Removing it failed, so some or all of it is still on this Mac.
+    case removalFailed(String)
+
+    /// Whether there are files to remove.
+    var isRemovable: Bool {
+        switch self {
+        case .ready, .removalFailed: return true
+        case .notDownloaded, .downloading, .failed: return false
+        }
+    }
 
     /// Whether to fetch the boost model without being asked: the selected
     /// model can use it, the Dictionary holds a term the boost can listen for,

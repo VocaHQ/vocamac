@@ -101,9 +101,10 @@ enum WritingStyleEngine {
         case .leaveAsIs:
             break
         case .stripTrailingPeriod:
-            // Styles that write no sentences (Code, Terminal): in a command
-            // "etc." is a name with a dot added.
-            result = DictationOutputFormatter.stripTrailingPeriod(result, keepsAbbreviations: rules.capitalization != .off)
+            // Styles for commands (Code, Terminal: paths, and no sentence
+            // capitals): there "etc." is a name with a dot added.
+            let isForCommands = rules.pathStitching && rules.capitalization == .off
+            result = DictationOutputFormatter.stripTrailingPeriod(result, keepsAbbreviations: !isForCommands)
         case .ensurePeriod:
             result = DictationOutputFormatter.ensureTerminalPeriod(result)
         }

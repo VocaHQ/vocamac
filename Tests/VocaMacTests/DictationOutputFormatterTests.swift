@@ -148,5 +148,8 @@ final class DictationOutputFormatterTests: XCTestCase {
         }
         XCTAssertEqual(apply("Dinner at 8 p.m.", notes), "Dinner at 8 p.m.")
         XCTAssertEqual(apply("ls etc.", WritingStyle.terminal.defaultRules), "ls etc")
+        notes.capitalization = .off
+        notes.pathStitching = false
+        XCTAssertEqual(apply("dinner at 8 p.m.", notes), "dinner at 8 p.m.", "Leaving case alone is not a command style")
     }
 }

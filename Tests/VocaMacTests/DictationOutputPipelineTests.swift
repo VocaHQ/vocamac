@@ -551,6 +551,31 @@ final class DictationOutputPipelineTests: XCTestCase {
         XCTAssertFalse(WritingStyleEngine.removeHesitations("nothing to remove").removed)
     }
 
+    func testHesitationTakesTheCommaThatSetItOff() {
+        let cases: [(String, String)] = [
+            // Mid-phrase: the comma was only the hesitation's.
+            ("The key for this, uh, cupboard.", "The key for this cupboard."),
+            ("We need to, uh, water the plants.", "We need to water the plants."),
+            ("Ask whether our, um, table is booked.", "Ask whether our table is booked."),
+            ("The parcel is for Ana, not, uh, for Tom.", "The parcel is for Ana, not for Tom."),
+            ("Wash the cups and, uh, uh, dry them.", "Wash the cups and dry them."),
+            ("Did you walk into, uh, the garden?", "Did you walk into the garden?"),
+            ("Please build, uh, the bird house.", "Please build the bird house."),
+            ("The shelf must support, uh, heavy books.", "The shelf must support heavy books."),
+            ("I left and, um, we closed early.", "I left and we closed early."),
+            // The comma is the sentence's own.
+            ("Okay, uh, pass the salt.", "Okay, pass the salt."),
+            ("She paid with, uh, you know, coins.", "She paid with, you know, coins."),
+            ("Bring a coat, uh, because it's cold.", "Bring a coat, because it's cold."),
+            ("Yes we can, uh, we should.", "Yes we can, we should."),
+            ("I did this, uh, when it broke.", "I did this, when it broke."),
+            ("Bring apples, um, oranges, and pears.", "Bring apples, oranges, and pears."),
+        ]
+        for (input, expected) in cases {
+            XCTAssertEqual(WritingStyleEngine.removeHesitations(input).text, expected, input)
+        }
+    }
+
     func testOtherLanguagesLoseOnlyUniversalHesitations() {
         let cases: [(String, String?, String)] = [
             // "um" is German for "at", "em" Portuguese for "in", "am" German for "on the".

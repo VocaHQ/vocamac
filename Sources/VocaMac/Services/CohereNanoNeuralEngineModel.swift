@@ -8,6 +8,7 @@
 // unlike it, able to detect the language.
 
 import Foundation
+import CoreML
 import FluidAudio
 
 enum CohereNanoNeuralEngineModel {
@@ -30,6 +31,14 @@ enum CohereNanoNeuralEngineModel {
     /// Verbatim keeps fillers and repetitions, which VocaMac's own output
     /// rules and cleanup are tuned to handle; `.clean` would hide them first.
     static let transcriptMode: CohereAsrConfig.TranscriptMode = .verbatim
+
+    /// The decoder runs on the CPU, the encoder on the Neural Engine
+    /// (FluidAudio's default for both). The decoder is small and runs once
+    /// per token, so handing each step to the Neural Engine costs more than
+    /// the step. On an M1 Pro a 4.6 s clip went from 289 to 205 ms and a
+    /// 17.7 s one from 750 to 465 ms, with the same text; the GPU was no
+    /// faster than the Neural Engine.
+    static let decoderComputeUnits: MLComputeUnits = .cpuOnly
 
     /// FluidAudio's model cache root.
     static var modelsRoot: URL { MLModelConfigurationUtils.defaultModelsDirectory() }
@@ -66,6 +75,7 @@ enum CohereNanoNeuralEngineModel {
                 decoderDir: directory,
                 vocabDir: directory,
                 model: checkpoint,
+                decoderComputeUnits: decoderComputeUnits,
                 wordTimestamps: false
             )
         }

@@ -971,7 +971,9 @@ extension IncrementalAudioTranscriber {
         let newText = decodedWords.dropFirst(alignment.decodedEnd).joined(separator: " ")
         let heard = Array(decodedWords[alignment.decodedStart..<alignment.decodedEnd])
         let kept = Array(previousWords[alignment.previousStart...])
-        guard revision(of: kept, heard: heard) != nil else { return (newText, nil) }
+        guard revision(of: kept, heard: heard) != nil else {
+            return (newText, withoutFalseStop(previousWords, heard: heard, newText: newText))
+        }
         // Keep the piece's own words up to the first real change: the merged
         // decode starts at the context, and capitalizes whatever word it
         // started on as if a sentence began there ("route, We are").
@@ -982,6 +984,26 @@ extension IncrementalAudioTranscriber {
         }
         let revised = previousWords[..<(alignment.previousStart + shared)] + heard[shared...]
         return (newText, revised.joined(separator: " "))
+    }
+
+    /// The previous piece without the stop its own decode ended it with, when
+    /// the merged decode, which heard what came next, carried straight on in
+    /// lowercase: "the shop you bought it from?" + "last winter" is one sentence.
+    /// A decode of a piece alone always hears the audio end there, and writes
+    /// a full stop or a question mark for it.
+    ///
+    /// Only the stop goes. Other punctuation the two decodes disagree on is
+    /// a matter of taste, and not worth cleaning the piece again.
+    static func withoutFalseStop(_ previousWords: [String], heard: [String], newText: String) -> String? {
+        guard let last = previousWords.last, let heardLast = heard.last, let mark = last.last,
+              ".?!".contains(mark), !last.hasSuffix(".."),
+              !SentenceAbbreviations.isNonTerminal(Substring(last)),
+              OverlapDeduplication.normalized(last) == OverlapDeduplication.normalized(heardLast),
+              let heardMark = heardLast.last, !".?!…".contains(heardMark),
+              newText.first(where: \.isLetter)?.isLowercase == true else { return nil }
+        // "flour," when the merged decode heard a comma there.
+        let comma = ",;:".contains(heardMark) ? String(heardMark) : ""
+        return (previousWords.dropLast() + [String(last.dropLast()) + comma]).joined(separator: " ")
     }
 
     /// The previous piece's last words as a later decode heard them, when

@@ -647,10 +647,27 @@ extension RecordingTranscriptionTests {
         )
     }
 
-    func testPunctuationAloneIsNotARevision() {
-        let previous = TranscribedPiece(range: 0..<(4 * 16_000), text: "We ran out of flour.", language: "en")
+    func testAStopTheMergedDecodeSpokeThroughIsRemoved() {
+        func split(_ previous: String, _ merged: String) -> String? {
+            IncrementalAudioTranscriber.split(
+                merged, previous: TranscribedPiece(range: 0..<(4 * 16_000), text: previous, language: "en"),
+                contextStart: 0
+            )?.revisedPrevious
+        }
+        XCTAssertEqual(
+            split("Is this the shop you bought it from?", "Is this the shop you bought it from last winter?"),
+            "Is this the shop you bought it from"
+        )
+        XCTAssertEqual(split("We ran out of flour.", "We ran out of flour, so we baked nothing."), "We ran out of flour,")
+        XCTAssertNil(split("We ran out of flour.", "We ran out of flour. So we baked nothing."), "both heard a stop")
+        XCTAssertNil(split("We ran out of flour.", "We ran out of flour So we baked nothing."), "a capital starts a sentence")
+        XCTAssertNil(split("Let's meet at 5 p.m.", "Let's meet at 5 pm and talk."), "the dot is the abbreviation's")
+    }
+
+    func testOtherPunctuationIsNotARevision() {
+        let previous = TranscribedPiece(range: 0..<(4 * 16_000), text: "We ran out of flour,", language: "en")
         let split = IncrementalAudioTranscriber.split(
-            "We ran out of flour, so we baked nothing.", previous: previous, contextStart: 0
+            "We ran out of flour so we baked nothing.", previous: previous, contextStart: 0
         )
         XCTAssertEqual(split?.newText, "so we baked nothing.")
         XCTAssertNil(split?.revisedPrevious, "cleanup done for the piece stays valid")

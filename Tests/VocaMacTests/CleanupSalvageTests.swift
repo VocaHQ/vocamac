@@ -18,7 +18,7 @@ final class CleanupSalvageTests: XCTestCase {
     }
 
     func testCommaFillersAndOpenersGoOnlyWhenSetOff() {
-        XCTAssertEqual(salvage("It was, like, really big", "It was really big"), "It was, really big")
+        XCTAssertEqual(salvage("It was, like, really big", "It was really big"), "It was really big")
         XCTAssertEqual(salvage("So, we ship Friday", "We ship Friday"), "We ship Friday")
         // Without the comma "like" is a verb, whatever the model did.
         XCTAssertEqual(salvage("I like the new design", "I the new design"), "I like the new design")

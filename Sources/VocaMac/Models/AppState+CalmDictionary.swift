@@ -180,10 +180,10 @@ extension AppState {
     }
 
     /// Whether the Dictionary shows the Parakeet vocabulary boost row: only
-    /// with Parakeet selected, and once there is vocabulary (or the model is
+    /// with a model that can use it selected, and once there is vocabulary (or the model is
     /// already on this Mac, so it can be removed).
     var showsVocabularyBoostOption: Bool {
-        ModelSize(rawValue: selectedModelSize)?.engine == .parakeet
+        ModelSize(rawValue: selectedModelSize)?.reportsWordTimings == true
             && (!vocabularyTerms.isEmpty || vocabularyBoostStatus == .ready)
     }
 

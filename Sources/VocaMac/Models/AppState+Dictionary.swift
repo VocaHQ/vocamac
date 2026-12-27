@@ -135,7 +135,7 @@ extension AppState {
     func downloadVocabularyBoostIfUseful() {
         guard NSClassFromString("XCTestCase") == nil,
               VocabularyBoostStatus.downloadsAutomatically(
-                  engine: ModelSize(rawValue: selectedModelSize)?.engine,
+                  model: ModelSize(rawValue: selectedModelSize),
                   vocabulary: recognitionHintVocabulary, status: vocabularyBoostStatus,
                   removedByUser: vocabularyBoostRemovedByUser
               ) else { return }

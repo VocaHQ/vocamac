@@ -267,7 +267,13 @@ final class ParakeetService: @unchecked Sendable {
                 throw CancellationError()
             }
             // Warm the vocabulary boost model, if downloaded, in the background.
-            await vocabularyBoost.prepare()
+            // It places words by the decode's word timings, so a model that
+            // reports none can't use it: don't hold its 98 MB in memory.
+            if size.reportsWordTimings {
+                await vocabularyBoost.prepare()
+            } else {
+                await vocabularyBoost.unload()
+            }
 
             let elapsed = CFAbsoluteTimeGetCurrent() - startTime
             VocaLogger.info(.parakeetService, "Parakeet model loaded in \(String(format: "%.2f", elapsed))s")
@@ -277,6 +283,19 @@ final class ParakeetService: @unchecked Sendable {
             VocaLogger.error(.parakeetService, "ERROR loading Parakeet model: \(error)")
             throw TranscriptionError.initializationFailed(.parakeet, reason: error.localizedDescription)
         }
+    }
+
+    /// The hint for a TDT decode in `language`: which script to write in.
+    ///
+    /// Every Latin-script language filters the same tokens, except that
+    /// `.french` also blocks a list of English words, and that list holds
+    /// pieces French words start with: "soir" came out as "sort". Its author
+    /// measured French at 5.09% WER with the list and 4.77% without (965
+    /// FLEURS clips, Parakeet Ultra). `.spanish` is the same filter without
+    /// the list. Drop this once FluidAudio#1302 ships.
+    static func scriptHint(for language: String?) -> Language? {
+        guard let hint = language.flatMap({ Language(rawValue: $0) }) else { return nil }
+        return hint == .french ? .spanish : hint
     }
 
     /// Run one short decode right after a load, so the user's first
@@ -433,7 +452,7 @@ final class ParakeetService: @unchecked Sendable {
                 // decoder layer, v2/v3 have two. The default of 2 makes 110M fail
                 // every decode with a (2 x 1 x 640) vs (1 x 1 x 640) shape mismatch.
                 var decoderState = try TdtDecoderState(decoderLayers: await manager.decoderLayerCount)
-                let languageHint = language.flatMap { Language(rawValue: $0) }
+                let languageHint = Self.scriptHint(for: language)
                 let result = try await manager.transcribe(
                     audioData,
                     decoderState: &decoderState,

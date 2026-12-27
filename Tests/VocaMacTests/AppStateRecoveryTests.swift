@@ -229,7 +229,7 @@ final class AppStateRecoveryTests: XCTestCase {
         await stop.value
         await waitUntil { appState.isRecording }
         XCTAssertTrue(appState.isRecording, "The queued dictation adopts the open microphone")
-        XCTAssertEqual(mocks.transcriber.streamingStartCount, 1, "No live session: it would miss the audio from before")
+        XCTAssertEqual(mocks.transcriber.streamingStartCount, 2, "A live session, which gets the audio from before too")
 
         await appState.stopRecordingAndTranscribe()
         XCTAssertEqual(mocks.textInjector.injectCallCount, 2)

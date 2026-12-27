@@ -657,9 +657,38 @@ enum WritingStyleEngine {
                 if last >= 0, !".!?…".contains(character(last)) {
                     result.insert(String(terminal), at: last + 1)
                 }
+            } else if previous > 0, character(previous) == ",",
+                      commaBelongedToRemovedWord(at: previous, in: result) {
+                result.deleteCharacters(in: NSRange(location: previous, length: 1))
             }
         }
         return result as String
+    }
+
+    /// Whether the comma at `index` only set off a word just removed: "for
+    /// this, uh, cupboard" is "for this cupboard", not "for this, cupboard".
+    private static func commaBelongedToRemovedWord(at index: Int, in text: NSMutableString) -> Bool {
+        func isWordUnit(_ unit: unichar) -> Bool {
+            guard let scalar = UnicodeScalar(unit) else { return true }
+            return CharacterSet.alphanumerics.contains(scalar) || scalar == "'" || scalar == "’"
+        }
+        func word(from start: Int) -> (text: String, end: Int) {
+            var end = start
+            while end < text.length, isWordUnit(text.character(at: end)) { end += 1 }
+            return (text.substring(with: NSRange(location: start, length: end - start)).lowercased(), end)
+        }
+        func skipSpaces(from start: Int) -> Int {
+            var next = start
+            while next < text.length, isHorizontalSpace(text.character(at: next)) { next += 1 }
+            return next
+        }
+        var wordStart = index
+        while wordStart > 0, isWordUnit(text.character(at: wordStart - 1)) { wordStart -= 1 }
+        let next = word(from: skipSpaces(from: index + 1))
+        return OrphanedComma.isOrphaned(
+            before: word(from: wordStart).text, next: next.text,
+            following: word(from: skipSpaces(from: next.end)).text
+        )
     }
 
     private static func isHorizontalSpace(_ unit: unichar) -> Bool {

@@ -25,6 +25,10 @@ class StatsManager: StatsManaging, ObservableObject {
         return localGregorianCalendar
     }
 
+    /// False when the stats file exists but couldn't be read or set aside:
+    /// saving would replace the totals it still holds.
+    private var savesStats = true
+
     /// Serial queue for off-main disk writes so recording never blocks the UI.
     private let saveQueue = DispatchQueue(label: "com.vocamac.stats.save", qos: .utility)
 
@@ -85,14 +89,37 @@ class StatsManager: StatsManaging, ObservableObject {
         } catch {
             // Set it aside: the next dictation saves over this path, and with
             // it every total and streak the file still holds.
-            let backup = statsFileURL.deletingPathExtension().appendingPathExtension("corrupt.json")
-            try? fileManager.removeItem(at: backup)
-            try? fileManager.moveItem(at: statsFileURL, to: backup)
-            VocaLogger.error(.general, "Stats were unreadable and were set aside: \(error.localizedDescription)")
+            // A file that merely couldn't be read may be fine, so it stays
+            // where it is, and nothing is saved over it until a later launch
+            // reads it.
+            guard error is DecodingError, setAsideStats() else {
+                savesStats = false
+                VocaLogger.error(.general, "Stats couldn't be read; leaving the file alone: \(error.localizedDescription)")
+                return
+            }
+            VocaLogger.error(.general, "Stats were damaged and were set aside: \(error.localizedDescription)")
         }
     }
 
+    /// Move a damaged stats file to the first free `stats.corrupt….json`,
+    /// so an earlier one is never lost.
+    private func setAsideStats() -> Bool {
+        let base = statsFileURL.deletingPathExtension()
+        for number in 1...100 {
+            let backup = base.appendingPathExtension(number == 1 ? "corrupt.json" : "corrupt-\(number).json")
+            if fileManager.fileExists(atPath: backup.path) { continue }
+            do {
+                try fileManager.moveItem(at: statsFileURL, to: backup)
+                return true
+            } catch {
+                return false
+            }
+        }
+        return false
+    }
+
     private func saveStats() {
+        guard savesStats else { return }
         // Encode on the main actor (cheap, tiny payload), then write off-main so a
         // busy disk can't hitch the UI. The serial queue preserves write ordering.
         let data: Data

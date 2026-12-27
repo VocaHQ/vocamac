@@ -790,7 +790,7 @@ final class AudioEngine: @unchecked Sendable {
                     }
                 }
 
-                if let deviceID = Self.directCaptureDevice(forPreferredUID: preferredInputDeviceID) {
+                if bypassDevice == nil, let deviceID = Self.directCaptureDevice(forPreferredUID: preferredInputDeviceID) {
                     switch startDirectCapture(on: deviceID, attempt: attempt) {
                     case .started: return true
                     case .cancelled: return abandonCancelledStart()
@@ -1412,7 +1412,10 @@ final class AudioEngine: @unchecked Sendable {
         guard directCapture === lost else { return }
         let wasRecording = _isCurrentlyRecording
         VocaLogger.warning(.audioEngine, "The microphone being recorded directly was disconnected (recording: \(wasRecording))")
-        if wasRecording { endInterruptedRecording() }
+        if wasRecording {
+            lost.stopKeepingLastSamples()
+            endInterruptedRecording()
+        }
         stopDirectCapture(release: true)
         configuredInputDeviceID = nil
         // Called from its own Core Audio listener, which its `deinit`

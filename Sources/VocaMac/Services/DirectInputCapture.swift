@@ -197,6 +197,14 @@ final class DirectInputCapture: @unchecked Sendable {
         isRunning = false
     }
 
+    /// Stops the input stream and hands over the samples still short of a
+    /// whole chunk, for a recording that ends here without the user's stop.
+    /// Must be called on AudioEngine's `lifecycleQueue`.
+    func stopKeepingLastSamples() {
+        stop()
+        chunker.flush { onBuffer($0, format) }
+    }
+
     private func render(
         flags: UnsafeMutablePointer<AudioUnitRenderActionFlags>,
         timeStamp: UnsafePointer<AudioTimeStamp>,
@@ -237,6 +245,13 @@ final class InputChunker {
 
     /// Drops any partial chunk, for the next recording.
     func reset() {
+        chunk.frameLength = 0
+    }
+
+    /// Emits a partial chunk, if there is one.
+    func flush(emit: (AVAudioPCMBuffer) -> Void) {
+        guard chunk.frameLength > 0 else { return }
+        emit(chunk)
         chunk.frameLength = 0
     }
 

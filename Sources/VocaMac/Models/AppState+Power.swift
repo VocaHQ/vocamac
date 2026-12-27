@@ -336,7 +336,7 @@ extension AppState {
         discardEarlyCapture()
         if canDeliverUnfinishedDictation {
             VocaLogger.info(.appState, "Auto-pause entered while recording: transcribing what was said, then unloading")
-            await stopRecordingAndTranscribe()
+            await stopRecordingAndTranscribe(endsHotKeyToggle: true, cutShort: .pausedForApp)
             // The app that caused the pause may have quit meanwhile.
             guard isAutoPaused else { return }
         } else if isCapturingAudio {

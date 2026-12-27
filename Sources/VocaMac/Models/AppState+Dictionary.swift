@@ -168,7 +168,11 @@ extension AppState {
             vocabularyBoostRemovedByUser = true
         } catch {
             VocaLogger.error(.appState, "Could not remove vocabulary boost: \(error.localizedDescription)")
-            vocabularyBoostStatus = .failed(error.localizedDescription)
+            // Still there, so still removable: `.failed` offers a download.
+            vocabularyBoostStatus = ParakeetVocabularyBoost.isModelDownloaded ? .ready : .notDownloaded
+            if !isCapturingAudio, !isTranscribing {
+                showTemporaryError("Couldn't remove the vocabulary boost model: \(error.localizedDescription)")
+            }
         }
     }
 

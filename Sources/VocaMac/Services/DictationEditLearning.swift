@@ -200,7 +200,8 @@ enum PersonalFillers {
             return ".!?…\n\r".unicodeScalars.contains(scalar) ? match.range : nil
         }
         guard !ranges.isEmpty else { return (text, 0) }
-        let result = WritingStyleEngine.removeWordRuns(ranges, from: text)
+        // Every learnable filler is an English one.
+        let result = WritingStyleEngine.removeWordRuns(ranges, from: text, isEnglish: true)
         return (result.trimmingCharacters(in: .whitespaces), ranges.count)
     }
 

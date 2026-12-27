@@ -975,7 +975,9 @@ extension IncrementalAudioTranscriber {
             // Also nil when the decodes disagree on too many words. Then the
             // piece keeps its text and its timings, which would be replaced
             // together with it.
-            let sameWords = kept.map(OverlapDeduplication.normalized) == heard.map(OverlapDeduplication.normalized)
+            // A lone dash is no word.
+            let sameWords = kept.map(OverlapDeduplication.normalized).filter { !$0.isEmpty }
+                == heard.map(OverlapDeduplication.normalized).filter { !$0.isEmpty }
             return (newText, sameWords ? withoutFalseStop(previousWords, heard: heard, newText: newText) : nil)
         }
         // Keep the piece's own words up to the first real change: the merged

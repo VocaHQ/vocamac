@@ -972,7 +972,9 @@ struct DictationOutputPipeline {
             )
             guard !deletions.isEmpty,
                   let trimmed = protected.restoreValidated(
-                    WritingStyleEngine.removeWordRuns(deletions, from: protected.text, prose: !plan.technical)
+                    WritingStyleEngine.removeWordRuns(
+                        deletions, from: protected.text, prose: !plan.technical, isEnglish: allowsEnglishWordEdits
+                    )
                   ),
                   !trimmed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             return trimmed

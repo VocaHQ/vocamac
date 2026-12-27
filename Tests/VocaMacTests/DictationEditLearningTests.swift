@@ -109,6 +109,7 @@ final class DictationEditLearningTests: XCTestCase {
     func testLearnedFillersAreRemoved() {
         XCTAssertEqual(PersonalFillers.remove(["basically"], from: "Basically, we ship Friday.").text, "We ship Friday.")
         XCTAssertEqual(PersonalFillers.remove(["basically"], from: "It is basically done.").text, "It is done.")
+        XCTAssertEqual(PersonalFillers.remove(["basically"], from: "It was, basically, done.").text, "It was done.")
         XCTAssertEqual(PersonalFillers.remove(["actually"], from: "It works, actually.").text, "It works.")
     }
 

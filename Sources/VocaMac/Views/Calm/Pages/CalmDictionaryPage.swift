@@ -665,7 +665,9 @@ struct CalmVocabularyBoostRow: View {
         case .downloading:
             CalmRowDescription(text: "Downloading 98 MB…")
         case .ready:
-            CalmRowDescription(text: "On. Parakeet listens for your vocabulary. Remove the 98 MB model to turn it off.")
+            CalmRowDescription(text: ModelSize(rawValue: appState.selectedModelSize)?.reportsWordTimings == true
+                ? "On. Parakeet listens for your vocabulary. Remove the 98 MB model to turn it off."
+                : "The selected model can't use it. Remove it to free 98 MB, or keep it for a Parakeet model.")
         case .failed(let message):
             CalmInlineNotice("Download failed: \(message)", tone: .warning)
         }

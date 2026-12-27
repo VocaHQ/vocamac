@@ -7,11 +7,11 @@ import XCTest
 final class VocabularyBoostAutoDownloadTests: XCTestCase {
 
     private func downloads(
-        engine: TranscriptionEngine? = .parakeet, vocabulary: String = "Kubernetes",
+        model: ModelSize? = .parakeetV3, vocabulary: String = "Kubernetes",
         status: VocabularyBoostStatus = .notDownloaded, removed: Bool = false
     ) -> Bool {
         VocabularyBoostStatus.downloadsAutomatically(
-            engine: engine, vocabulary: vocabulary, status: status, removedByUser: removed
+            model: model, vocabulary: vocabulary, status: status, removedByUser: removed
         )
     }
 
@@ -20,9 +20,22 @@ final class VocabularyBoostAutoDownloadTests: XCTestCase {
     }
 
     func testOtherEnginesNeverDownload() {
-        XCTAssertFalse(downloads(engine: .whisperKit))
-        XCTAssertFalse(downloads(engine: .appleSpeech))
-        XCTAssertFalse(downloads(engine: nil))
+        XCTAssertFalse(downloads(model: .tiny))
+        XCTAssertFalse(downloads(model: .appleSpeech))
+        XCTAssertFalse(downloads(model: nil))
+    }
+
+    func testModelsWithoutWordTimingsNeverDownload() {
+        XCTAssertFalse(downloads(model: .cohereTranscribeNano))
+        XCTAssertFalse(downloads(model: .senseVoiceNeuralEngine))
+    }
+
+    func testFrenchHintLeavesOutTheEnglishBlocklist() {
+        XCTAssertEqual(ParakeetService.scriptHint(for: "fr"), .spanish)
+        XCTAssertEqual(ParakeetService.scriptHint(for: "fr")?.script, .latin)
+        XCTAssertEqual(ParakeetService.scriptHint(for: "ru"), .russian)
+        XCTAssertNil(ParakeetService.scriptHint(for: nil))
+        XCTAssertNil(ParakeetService.scriptHint(for: "ja"))
     }
 
     func testNothingToListenForMeansNoDownload() {

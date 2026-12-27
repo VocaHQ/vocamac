@@ -132,4 +132,11 @@ final class DictationOutputFormatterTests: XCTestCase {
             "hello "
         )
     }
+
+    func testTrailingPeriodOfAnAbbreviationStays() {
+        XCTAssertEqual(DictationOutputFormatter.stripTrailingPeriod("Dinner at 8 p.m."), "Dinner at 8 p.m.")
+        XCTAssertEqual(DictationOutputFormatter.stripTrailingPeriod("Bring cables, etc.\n"), "Bring cables, etc.\n")
+        XCTAssertEqual(DictationOutputFormatter.stripTrailingPeriod("Dinner at 8 pm."), "Dinner at 8 pm")
+        XCTAssertEqual(DictationOutputFormatter.stripTrailingPeriod("ls etc.", keepsAbbreviations: false), "ls etc")
+    }
 }

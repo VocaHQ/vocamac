@@ -355,13 +355,15 @@ extension AppState {
             partialHandler = nil
         }
         // A microphone opened early for this dictation already holds its
-        // start. A live session would miss that audio, so it is decoded whole.
+        // start, which its relay replays into the live session. Once the key
+        // is up there is nothing left to overlap: it is decoded whole.
         let adoptedCapture = earlyCapture
         adoptedCapture?.adoptedBy = generation
         earlyCapture = nil
-        let commit = adoptedCapture == nil
+        let hearsWholeRecording = adoptedCapture?.canJoinLiveSession ?? true
+        let commit = hearsWholeRecording
             ? commitOptionsForRecording(injectResult: injectResult, generation: generation) : nil
-        let session = adoptedCapture == nil ? transcriber.startStreaming(
+        let session = hearsWholeRecording ? transcriber.startStreaming(
             language: selectedLanguage == "auto" ? nil : selectedLanguage,
             vocabulary: recognitionHintVocabulary,
             liveVocabulary: recordingVocabulary ?? sessionVocabulary(),
@@ -382,12 +384,18 @@ extension AppState {
         recordingTranscription = session
         // A recording decoded whole at stop has its silence found while it
         // is made, so the stop is left only the last fraction of a second.
-        // A microphone opened early holds audio the stream never saw, and
         // Apple Speech finishes its own session without a batch decode.
-        let voiceActivity = adoptedCapture == nil && !recordingProcessesWhileSpeaking
+        let voiceActivity = hearsWholeRecording && !recordingProcessesWhileSpeaking
             && recordingEngine != .appleSpeech
             ? transcriber.startVoiceActivityStream() : nil
-        audioEngine.onAudioSamples = Self.sampleObserver(session: session, voiceActivity: voiceActivity)
+        let observer = Self.sampleObserver(session: session, voiceActivity: voiceActivity)
+        if let adoptedCapture {
+            // The relay stays on the microphone, so no buffer falls between
+            // what it held and what comes next.
+            adoptedCapture.relay.connect(observer)
+        } else {
+            audioEngine.onAudioSamples = observer
+        }
         let didStartRecording: Bool
         if let adoptedCapture {
             didStartRecording = await adoptedCapture.start.value
@@ -1442,7 +1450,11 @@ extension AppState {
     private func beginEarlyCapture() {
         guard earlyCapture == nil else { return }
         let counter = CapturedSampleCounter(clock: captureClock)
-        audioEngine.onAudioSamples = { samples, offset in counter.record(offset + samples.count) }
+        let relay = EarlySampleRelay()
+        audioEngine.onAudioSamples = { samples, offset in
+            counter.record(offset + samples.count)
+            relay.receive(samples, at: offset)
+        }
         let start = Task { @MainActor [weak self] () -> Bool in
             guard let self else { return false }
             let started = await self.startConfiguredAudioEngine()
@@ -1463,7 +1475,7 @@ extension AppState {
             }
             return started
         }
-        earlyCapture = EarlyCapture(start: start, counter: counter)
+        earlyCapture = EarlyCapture(start: start, counter: counter, relay: relay)
         VocaLogger.info(.appState, "Opened the microphone early for the queued dictation")
     }
 
@@ -1587,6 +1599,8 @@ final class EarlyCapture {
     let start: Task<Bool, Never>
     /// How much audio the microphone has delivered.
     let counter: CapturedSampleCounter
+    /// What it has heard, for the live session of the dictation it opened for.
+    let relay: EarlySampleRelay
     /// Samples captured when the key came up, or nil while it is held.
     var releasedAtSampleCount: Int?
     /// What it recorded, once it closed before the dictation could start.
@@ -1594,9 +1608,16 @@ final class EarlyCapture {
     /// The recording that took this capture over, by its generation.
     var adoptedBy: UUID?
 
-    init(start: Task<Bool, Never>, counter: CapturedSampleCounter) {
+    init(start: Task<Bool, Never>, counter: CapturedSampleCounter, relay: EarlySampleRelay) {
         self.start = start
         self.counter = counter
+        self.relay = relay
+    }
+
+    /// Whether a live session can still take over: the key is down, and
+    /// everything said so far is held.
+    var canJoinLiveSession: Bool {
+        releasedAtSampleCount == nil && heldAudio == nil && relay.canReplay
     }
 }
 

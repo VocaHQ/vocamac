@@ -217,17 +217,24 @@ enum DictationOutputFormatter {
     ///
     /// Editors and shells almost never want the sentence period a speech
     /// engine adds. Only one `.` is removed, and only when it ends the
-    /// content, so an ellipsis or a filename keeps its dots.
+    /// content, so an ellipsis, an abbreviation ("8 p.m.") or a filename keeps
+    /// its dots.
     ///
     /// Trailing newlines are preserved exactly, mirroring
     /// `ensureTerminalPeriod`: a structural command leaves "run tests.\n", and
     /// the period is still the thing to remove.
-    static func stripTrailingPeriod(_ text: String) -> String {
+    ///
+    /// `keepsAbbreviations` is off for commands and paths, where the engine's
+    /// full stop after "ls etc" would name a different file.
+    static func stripTrailingPeriod(_ text: String, keepsAbbreviations: Bool = true) -> String {
         let (content, lineEnding) = splitTrailingLineEndings(text)
         guard content.count > 1, content.hasSuffix(".") else { return text }
         // Leave "..." and decimals like "3." alone.
         let withoutPeriod = content.dropLast()
         guard let last = withoutPeriod.last, last != "." else { return text }
+        // "dinner at 8 p.m.": the dot is the abbreviation's.
+        let lastWord = content.split(whereSeparator: \.isWhitespace).last ?? ""
+        if keepsAbbreviations, SentenceAbbreviations.isNonTerminal(lastWord) { return text }
         return withoutPeriod + lineEnding
     }
 

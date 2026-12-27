@@ -127,6 +127,12 @@ enum ModelSize: String, CaseIterable, Codable, Identifiable {
         engine == .customEndpoint
     }
 
+    /// Whether this Parakeet-engine model says when each word was spoken,
+    /// which the vocabulary boost needs to place a Dictionary word.
+    var reportsWordTimings: Bool {
+        engine == .parakeet && self != .senseVoiceNeuralEngine && self != .cohereTranscribeNano
+    }
+
     /// Whether the transcription language is fixed when this model loads, so
     /// changing it only takes effect after a reload.
     ///

@@ -223,6 +223,8 @@ class StatsManager: StatsManaging, ObservableObject {
 
     func resetStats() {
         stats = UserStats(timeZoneIdentifier: statisticsTimeZone.identifier, resetDate: now())
+        // Deleting the saved totals is what was asked for, readable or not.
+        savesStats = true
         saveStats()
     }
 

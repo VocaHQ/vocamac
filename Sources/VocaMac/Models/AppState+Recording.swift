@@ -274,12 +274,15 @@ extension AppState {
             // the key was down, as a queued dictation does.
             if pendingStop == .transcribe, let releasedAt = earlyCapture?.releasedAtSampleCount, releasedAt > 0 {
                 let heldAudio = earlyCapture?.heldAudio
+                let interruption = earlyCapture?.interruption
                 VocaLogger.info(.appState, "Dictation ended while the speech model was loading — transcribing what was recorded")
                 await startRecording(
                     injectResult: injectResult, outputDestination: outputDestination, verifiesShortcut: verifiesShortcut
                 )
                 if isCapturingAudio {
-                    await stopRecordingAndTranscribe(endsHotKeyToggle: true, keepingFirst: releasedAt, heldAudio: heldAudio)
+                    await stopRecordingAndTranscribe(
+                        endsHotKeyToggle: true, keepingFirst: releasedAt, heldAudio: heldAudio, cutShort: interruption
+                    )
                 }
                 // A start that never reached the microphone leaves nothing to adopt.
                 discardEarlyCapture()
@@ -1129,8 +1132,9 @@ extension AppState {
                         spoken: result.text, text: output.text, app: current,
                         isCodeOrTerminal: Self.isCodeOrTerminal(current, resolved: resolved),
                         method: insertionMethod, typingApps: typedInsertionApps,
-                        // Half a message must not be sent, nor half a command run.
-                        autoSendMode: cutShort == nil ? autoSendMode : .off, autoSendApps: autoSendApps
+                        // Half a message must not be sent, nor half a command
+                        // run: no Return, and no typed line break in a terminal.
+                        autoSendMode: cutShort == nil ? autoSendMode : .off, autoSendApps: cutShort == nil ? autoSendApps : []
                     )
                     if delivery.text != output.text {
                         // "Send it" asked for Return; it isn't part of the text.
@@ -1579,6 +1583,10 @@ extension AppState {
             pendingStopDuringModelLoad = .transcribe
             closeEarlyCapture(early)
             cursorOverlay.transitionToProcessing()
+        } else {
+            // Nothing is being recorded any more; closing it does this above.
+            audioDucker.restore()
+            spotifyPauser.resume()
         }
         return true
     }
@@ -1630,6 +1638,8 @@ final class EarlyCapture {
     var heldAudio: Task<[Float], Never>?
     /// Its microphone was disconnected, so it can't hear any more.
     var lostMicrophone = false
+    /// What ended it, when that wasn't the user.
+    var interruption: DictationInterruption? { lostMicrophone ? .microphoneLost : nil }
     /// The recording that took this capture over, by its generation.
     var adoptedBy: UUID?
 

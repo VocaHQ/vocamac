@@ -1413,6 +1413,9 @@ final class AudioEngine: @unchecked Sendable {
         let wasRecording = _isCurrentlyRecording
         VocaLogger.warning(.audioEngine, "The microphone being recorded directly was disconnected (recording: \(wasRecording))")
         if wasRecording {
+            // Keeps the samples, without a silence or time-limit stop from
+            // them arriving before the news that the microphone is gone.
+            capturePhase.withLock { $0 = .preparing }
             lost.stopKeepingLastSamples()
             endInterruptedRecording()
         }

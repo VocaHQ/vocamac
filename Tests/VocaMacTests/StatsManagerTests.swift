@@ -35,6 +35,41 @@ final class StatsManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testStatsThatCannotBeReadAreLeftAlone() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        // A folder in the file's place: it exists, but reading it fails.
+        let file = folder.appendingPathComponent("stats.json")
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let manager = StatsManager(statsFileURL: file)
+        manager.recordTranscription(VocaTranscription(
+            text: "hello there", duration: 1, detectedLanguage: "en", audioLengthSeconds: 1, modelUsed: .tiny
+        ))
+        manager.flushPendingSaves()
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["stats.json"])
+    }
+
+    @MainActor
+    func testDamagedStatsAreSetAsideWithoutReplacingAnEarlierBackup() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("stats.json")
+        try Data("not json".utf8).write(to: file)
+
+        let earlier = folder.appendingPathComponent("stats.corrupt.json")
+        try Data("earlier".utf8).write(to: earlier)
+
+        _ = StatsManager(statsFileURL: file)
+
+        XCTAssertEqual(try Data(contentsOf: earlier), Data("earlier".utf8))
+        let backup = folder.appendingPathComponent("stats.corrupt-2.json")
+        XCTAssertEqual(try Data(contentsOf: backup), Data("not json".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @MainActor
     func testRecordingTranscriptionUpdatesCounts() {
         let transcription = VocaTranscription(
             text: "Hello world this is a test.", // 6 words

@@ -88,6 +88,9 @@ final class InterruptedDictationTests: XCTestCase {
         let (appState, mocks) = AppState.makeTestState()
         mocks.audioEngine.stopRecordingResult = speech
         appState.captureClock = { 0 }
+        let originalMode = appState.autoSendMode
+        defer { appState.autoSendMode = originalMode }
+        appState.autoSendMode = .always
         let gate = StepGate()
         mocks.transcriber.transcribeGate = gate
         await appState.startRecording()
@@ -108,6 +111,7 @@ final class InterruptedDictationTests: XCTestCase {
 
         await waitUntil { mocks.textInjector.injectCallCount == 2 }
         XCTAssertEqual(mocks.textInjector.injectCallCount, 2)
+        XCTAssertEqual(mocks.textInjector.lastDeliveryOptions?.pressesReturn, false, "The user didn't end it")
         XCTAssertEqual(mocks.transcriber.lastTranscribedAudioData?.count, 8_000)
     }
 
@@ -125,41 +129,19 @@ final class InterruptedDictationTests: XCTestCase {
         XCTAssertFalse(appState.isRecording)
     }
 
+    func testNothingToKeepLeavesTheHeldTextAlone() {
+        let (appState, _) = AppState.makeTestState()
+        appState.heldOutput = "Earlier text"
+        appState.holdUndelivered(" ", pausedForApp: true)
+        XCTAssertEqual(appState.heldOutput, "Earlier text")
+        XCTAssertEqual(appState.appStatus, .idle)
+    }
+
     func testAnUnfinishedCommandIsNotDelivered() async {
         let (appState, _) = AppState.makeTestState()
         await appState.startRecording()
         XCTAssertTrue(appState.canDeliverUnfinishedDictation)
         await appState.cancelRecording()
         XCTAssertFalse(appState.canDeliverUnfinishedDictation)
-    }
-
-    func testStatsThatCannotBeReadAreLeftAlone() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        // A folder in the file's place: it exists, but reading it fails.
-        let file = folder.appendingPathComponent("stats.json")
-        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-
-        _ = StatsManager(statsFileURL: file)
-
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["stats.json"])
-    }
-
-    func testDamagedStatsAreSetAsideWithoutReplacingAnEarlierBackup() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let file = folder.appendingPathComponent("stats.json")
-        try Data("not json".utf8).write(to: file)
-
-        let earlier = folder.appendingPathComponent("stats.corrupt.json")
-        try Data("earlier".utf8).write(to: earlier)
-
-        _ = StatsManager(statsFileURL: file)
-
-        XCTAssertEqual(try Data(contentsOf: earlier), Data("earlier".utf8))
-        let backup = folder.appendingPathComponent("stats.corrupt-2.json")
-        XCTAssertEqual(try Data(contentsOf: backup), Data("not json".utf8))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
     }
 }

@@ -2187,7 +2187,7 @@ final class AppState: ObservableObject {
             return
         }
         queuedRecordingStart = nil
-        let releasedAt = earlyCapture?.releasedAtSampleCount
+        let (releasedAt, interruption) = (earlyCapture?.releasedAtSampleCount, earlyCapture?.interruption)
         VocaLogger.info(.appState, "Previous dictation delivered — starting the queued one")
         if queued.isHandsFree { isHandsFreeSession = true }
         dictationTrigger = queued.trigger
@@ -2200,7 +2200,7 @@ final class AppState: ObservableObject {
         // Its key already came up: finish it now, with only the audio from
         // while the key was down.
         if let releasedAt, isCapturingAudio {
-            await stopRecordingAndTranscribe(endsHotKeyToggle: true, keepingFirst: releasedAt)
+            await stopRecordingAndTranscribe(endsHotKeyToggle: true, keepingFirst: releasedAt, cutShort: interruption)
         }
         // A start that never reached the microphone leaves nothing to adopt.
         discardEarlyCapture()

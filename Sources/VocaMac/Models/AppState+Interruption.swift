@@ -44,6 +44,13 @@ extension AppState {
     /// just opened may have taken the keyboard, and it isn't the one the
     /// user was dictating into.
     func holdUndelivered(_ text: String, pausedForApp: Bool) {
+        // A lone "um" leaves nothing to keep, and mustn't replace text
+        // already waiting.
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            cursorOverlay.hide()
+            appStatus = .idle
+            return
+        }
         heldOutput = text
         let reason = pausedForApp ? "Dictation paused." : "The app changed."
         showOverlayFailure("\(reason) Your text is saved in the menu bar.")

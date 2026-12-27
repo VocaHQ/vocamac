@@ -771,9 +771,23 @@ final class AudioEngine: @unchecked Sendable {
 
             resetRecordingState()
 
+            // The microphone an engine start failed on with an unexplained
+            // error, for the second attempt to record without an engine.
+            var bypassDevice: AudioDeviceID?
+
             for attempt in 1...2 {
                 if isStartCancelled {
                     return abandonCancelledStart()
+                }
+
+                if let device = bypassDevice {
+                    VocaLogger.warning(.audioEngine, "Recording the microphone directly after the audio engine failed to start")
+                    switch startDirectCapture(on: device, attempt: attempt) {
+                    case .started: return true
+                    case .cancelled: return abandonCancelledStart()
+                    // A fresh engine is the last resort.
+                    case .retry, .failed, .useEngine: resetRecordingState()
+                    }
                 }
 
                 if let deviceID = Self.directCaptureDevice(forPreferredUID: preferredInputDeviceID) {
@@ -882,7 +896,10 @@ final class AudioEngine: @unchecked Sendable {
                     recoverFromStartFailure(notifyAppState: false)
 
                     if Self.shouldRetryStart(after: startError, attempt: attempt) {
-                        VocaLogger.warning(.audioEngine, "Retrying audio engine start after hardware-not-running error")
+                        if Self.bypassesEngine(after: startError), !Self.isBluetoothDevice(configuredInputDeviceID) {
+                            bypassDevice = configuredInputDeviceID
+                        }
+                        VocaLogger.warning(.audioEngine, "Retrying the microphone after a start error a second try can clear")
                         continue
                     }
                     return false
@@ -1349,6 +1366,9 @@ final class AudioEngine: @unchecked Sendable {
             directCapture = DirectInputCapture(deviceID: deviceID) { [weak self] buffer, format in
                 self?.processAudioBuffer(buffer, inputFormat: format)
             }
+            directCapture?.onDeviceLost(queue: lifecycleQueue) { [weak self] lost in
+                self?.directCaptureLostDevice(lost)
+            }
         }
         let name = Self.audioDeviceName(for: deviceID) ?? "the chosen microphone"
         guard let capture = directCapture else {
@@ -1384,6 +1404,26 @@ final class AudioEngine: @unchecked Sendable {
         return .started
     }
 
+    /// The microphone being recorded directly was unplugged. Without this no
+    /// buffer ever arrives again, and with them stop the silence and
+    /// time-limit checks: the overlay would go on listening to nothing.
+    /// On `lifecycleQueue`.
+    private func directCaptureLostDevice(_ lost: DirectInputCapture) {
+        guard directCapture === lost else { return }
+        let wasRecording = _isCurrentlyRecording
+        VocaLogger.warning(.audioEngine, "The microphone being recorded directly was disconnected (recording: \(wasRecording))")
+        if wasRecording { endInterruptedRecording() }
+        stopDirectCapture(release: true)
+        configuredInputDeviceID = nil
+        // Called from its own Core Audio listener, which its `deinit`
+        // removes: let it go on a later turn of the queue.
+        lifecycleQueue.async { withExtendedLifetime(lost) {} }
+        guard wasRecording else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.onAudioDeviceChanged?()
+        }
+    }
+
     /// Stops the direct capture, and drops it when `release` is true.
     /// Must be called on `lifecycleQueue`.
     private func stopDirectCapture(release: Bool) {
@@ -1416,7 +1456,16 @@ final class AudioEngine: @unchecked Sendable {
 
     static func shouldRetryStart(after error: Error, attempt: Int) -> Bool {
         guard attempt == 1 else { return false }
-        return OSStatus(truncatingIfNeeded: (error as NSError).code) == kAudioHardwareNotRunningError
+        let status = OSStatus(truncatingIfNeeded: (error as NSError).code)
+        return status == kAudioHardwareNotRunningError || status == kAudioHardwareUnspecifiedError
+    }
+
+    /// Whether the retry should record without an engine: Core Audio's
+    /// unexplained 'what' came back from fresh engines too, five in a row on
+    /// one USB interface that worked in between (#464). An input-only unit
+    /// needs neither the output device nor the aggregate an engine builds.
+    static func bypassesEngine(after error: Error) -> Bool {
+        OSStatus(truncatingIfNeeded: (error as NSError).code) == kAudioHardwareUnspecifiedError
     }
 
     /// Starting dictation is an explicit request to use the microphone. Clear

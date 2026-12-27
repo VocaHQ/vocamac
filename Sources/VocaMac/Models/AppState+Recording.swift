@@ -324,7 +324,9 @@ extension AppState {
         liveTranscript = ""
         isRecording = true
         errorMessage = nil
-        inputDeviceFallbackNotice = nil
+        // A microphone opened early for this dictation has said already that
+        // it is not the chosen one.
+        if earlyCapture == nil { inputDeviceFallbackNotice = nil }
 
         // Show the overlay in its connecting state. It only claims to be
         // listening once the audio engine confirms the route is live — on
@@ -1449,6 +1451,7 @@ extension AppState {
     /// touching the dictation flags: the previous dictation still owns them.
     private func beginEarlyCapture() {
         guard earlyCapture == nil else { return }
+        inputDeviceFallbackNotice = nil
         let counter = CapturedSampleCounter(clock: captureClock)
         let relay = EarlySampleRelay()
         audioEngine.onAudioSamples = { samples, offset in

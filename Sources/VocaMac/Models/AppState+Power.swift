@@ -334,7 +334,12 @@ extension AppState {
 
         queuedRecordingStart = nil
         discardEarlyCapture()
-        if isCapturingAudio {
+        if canDeliverUnfinishedDictation {
+            VocaLogger.info(.appState, "Auto-pause entered while recording: transcribing what was said, then unloading")
+            await stopRecordingAndTranscribe()
+            // The app that caused the pause may have quit meanwhile.
+            guard isAutoPaused else { return }
+        } else if isCapturingAudio {
             VocaLogger.warning(.appState, "Auto-pause entered while recording: stopping without inject")
             recordingGeneration = UUID()
             _ = await stopAudioEngine()

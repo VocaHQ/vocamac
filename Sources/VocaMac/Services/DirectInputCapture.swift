@@ -27,7 +27,7 @@ final class DirectInputCapture: @unchecked Sendable {
     // only read afterwards; start/stop are called from AudioEngine's serial
     // `lifecycleQueue`. The render callback is the only writer of `buffer`
     // and `chunker` while running; `start` resets `chunker` before the unit
-    // runs.
+    // runs. `lossListener` is set once, on `lifecycleQueue`, before `start`.
     let deviceID: AudioDeviceID
     let format: AVAudioFormat
     private let unit: AudioUnit
@@ -35,6 +35,7 @@ final class DirectInputCapture: @unchecked Sendable {
     private let chunker: InputChunker
     private let onBuffer: (AVAudioPCMBuffer, AVAudioFormat) -> Void
     private(set) var isRunning = false
+    private var lossListener: (queue: DispatchQueue, block: AudioObjectPropertyListenerBlock)?
 
     /// Sets up an input-only unit on `deviceID` in the device's own sample
     /// rate and channel count (Float32, non-interleaved). Nil when Core Audio
@@ -137,7 +138,43 @@ final class DirectInputCapture: @unchecked Sendable {
         }
     }
 
+    /// Calls `handler` on `queue` when the device goes away. Core Audio stops
+    /// calling the render callback then, and reports nothing to the unit.
+    func onDeviceLost(queue: DispatchQueue, _ handler: @escaping @Sendable (DirectInputCapture) -> Void) {
+        guard lossListener == nil else { return }
+        let deviceID = deviceID
+        let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            guard let self, !Self.isAlive(deviceID) else { return }
+            handler(self)
+        }
+        var address = Self.aliveAddress
+        let status = AudioObjectAddPropertyListenerBlock(deviceID, &address, queue, block)
+        guard status == noErr else {
+            VocaLogger.warning(.audioEngine, "Direct capture: can't watch for the device going away (status \(status))")
+            return
+        }
+        lossListener = (queue, block)
+    }
+
+    private static let aliveAddress = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyDeviceIsAlive,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain
+    )
+
+    /// A device that can no longer be asked is gone too.
+    private static func isAlive(_ deviceID: AudioDeviceID) -> Bool {
+        var address = aliveAddress
+        var alive: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        return AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &alive) == noErr && alive != 0
+    }
+
     deinit {
+        if let lossListener {
+            var address = Self.aliveAddress
+            AudioObjectRemovePropertyListenerBlock(deviceID, &address, lossListener.queue, lossListener.block)
+        }
         if isRunning { AudioOutputUnitStop(unit) }
         AudioUnitUninitialize(unit)
         AudioComponentInstanceDispose(unit)

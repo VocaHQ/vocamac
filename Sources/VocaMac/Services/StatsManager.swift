@@ -83,7 +83,12 @@ class StatsManager: StatsManaging, ObservableObject {
                 VocaLogger.info(.general, "No stats file found, starting fresh")
             }
         } catch {
-            VocaLogger.error(.general, "Failed to load stats: \(error.localizedDescription)")
+            // Set it aside: the next dictation saves over this path, and with
+            // it every total and streak the file still holds.
+            let backup = statsFileURL.deletingPathExtension().appendingPathExtension("corrupt.json")
+            try? fileManager.removeItem(at: backup)
+            try? fileManager.moveItem(at: statsFileURL, to: backup)
+            VocaLogger.error(.general, "Stats were unreadable and were set aside: \(error.localizedDescription)")
         }
     }
 

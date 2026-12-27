@@ -1113,6 +1113,17 @@ final class AudioEngineStartFailureTests: XCTestCase {
         XCTAssertFalse(AudioEngine.shouldRetryStart(after: otherError, attempt: 1))
     }
 
+    /// #464: 'what' from a USB interface, cleared by trying again.
+    func testUnspecifiedHardwareErrorIsRetriedOnceWithoutAnEngine() {
+        let unspecified = NSError(domain: "com.apple.coreaudio.avfaudio", code: 2003329396)
+        XCTAssertEqual(AudioEngine.fourCharacterCode(forOSStatusCode: 2003329396), "what")
+        XCTAssertTrue(AudioEngine.shouldRetryStart(after: unspecified, attempt: 1))
+        XCTAssertFalse(AudioEngine.shouldRetryStart(after: unspecified, attempt: 2))
+        XCTAssertTrue(AudioEngine.bypassesEngine(after: unspecified))
+        let notRunning = NSError(domain: "com.apple.coreaudio.avfaudio", code: 1937010544)
+        XCTAssertFalse(AudioEngine.bypassesEngine(after: notRunning))
+    }
+
     func testCoreAudioErrorDescriptionIncludesFourCharacterCode() {
         let error = NSError(domain: "com.apple.coreaudio.avfaudio", code: 1937010544)
         let description = AudioEngine.describeCoreAudioError(error)

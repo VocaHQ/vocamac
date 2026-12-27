@@ -80,8 +80,8 @@ type_body_length:
   warning: 1835
   error: 1835
 function_body_length:
-  warning: 442
-  error: 442
+  warning: 438
+  error: 438
 cyclomatic_complexity:
   warning: 66
   error: 66

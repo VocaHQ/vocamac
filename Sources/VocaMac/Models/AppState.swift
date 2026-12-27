@@ -2200,7 +2200,7 @@ final class AppState: ObservableObject {
         // Its key already came up: finish it now, with only the audio from
         // while the key was down.
         if let releasedAt, isCapturingAudio {
-            await stopRecordingAndTranscribe(endsHotKeyToggle: true, keepingFirst: releasedAt, cutShort: interruption)
+            await finishEarlyRecording(keepingFirst: releasedAt, cutShort: interruption)
         }
         // A start that never reached the microphone leaves nothing to adopt.
         discardEarlyCapture()
@@ -3132,8 +3132,11 @@ extension AppState {
 
     /// Record a dictation in history before it is transcribed. Returns nil
     /// when history is off.
-    func beginHistoryEntry(audio: [Float]) async -> UUID? {
-        let target = frontmostAppResolver.currentFrontmostApp() ?? pendingTargetApp
+    ///
+    /// The app a pause opened may be in front already; the dictation was for
+    /// the one before it, and that one's History setting counts.
+    func beginHistoryEntry(audio: [Float], cutShort: DictationInterruption? = nil) async -> UUID? {
+        let target = (cutShort == .pausedForApp ? pendingTargetApp : nil) ?? frontmostAppResolver.currentFrontmostApp() ?? pendingTargetApp
         guard historyRecords(target) else {
             if historyEnabled {
                 VocaLogger.info(.history, "Not saving this dictation: \(target?.displayName ?? "the app") is excluded from History")

@@ -276,7 +276,7 @@ struct MenuBarView: View {
                     appState.copyHeldOutput()
                 }
             }
-            Text("The destination changed before it could be typed.")
+            Text("This wasn't typed. Copy it to paste where you want.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(held)

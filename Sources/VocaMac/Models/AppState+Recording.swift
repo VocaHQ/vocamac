@@ -280,9 +280,7 @@ extension AppState {
                     injectResult: injectResult, outputDestination: outputDestination, verifiesShortcut: verifiesShortcut
                 )
                 if isCapturingAudio {
-                    await stopRecordingAndTranscribe(
-                        endsHotKeyToggle: true, keepingFirst: releasedAt, heldAudio: heldAudio, cutShort: interruption
-                    )
+                    await finishEarlyRecording(keepingFirst: releasedAt, heldAudio: heldAudio, cutShort: interruption)
                 }
                 // A start that never reached the microphone leaves nothing to adopt.
                 discardEarlyCapture()
@@ -436,8 +434,8 @@ extension AppState {
         }
 
         // The dictation ended while the model loaded and its microphone has
-        // closed: nothing is recording, so say and silence nothing.
-        if adoptedCapture?.heldAudio != nil { return }
+        // closed, or was lost: nothing is recording, so say and silence nothing.
+        if adoptedCapture?.heldAudio != nil || adoptedCapture?.interruption != nil { return }
 
         cursorOverlay.transitionToRecording()
         // Announced now, not when the status changed: until the microphone is
@@ -909,7 +907,7 @@ extension AppState {
         defer { earlyDecode?.cancel() }
         // Journaled before transcribing; the audio is written alongside the
         // transcription, so a failure can still be retried from history.
-        let historyID = injectResult ? await beginHistoryEntry(audio: audioData) : nil
+        let historyID = injectResult ? await beginHistoryEntry(audio: audioData, cutShort: cutShort) : nil
         activeHistoryEntryID = historyID
         guard generation == recordingGeneration else {
             // Escape arrived while the audio was being saved.
@@ -1123,18 +1121,18 @@ extension AppState {
                 if injectResult {
                     let current = frontmostAppResolver.currentFrontmostApp()
                         ?? frontmostAppResolver.lastActiveApp() ?? pendingTargetApp
-                    guard cutShort != .pausedForApp, Self.sameOutputTarget(target, current) else {
+                    let isCodeOrTerminal = Self.isCodeOrTerminal(current, resolved: resolved)
+                    guard Self.canDeliver(output.text, cutShort: cutShort, toCommandLine: isCodeOrTerminal),
+                          Self.sameOutputTarget(target, current) else {
                         saveResult()
-                        holdUndelivered(output.text, pausedForApp: cutShort == .pausedForApp)
+                        holdUndelivered(output.text, cutShort: cutShort)
                         return
                     }
                     let delivery = Self.textDelivery(
                         spoken: result.text, text: output.text, app: current,
-                        isCodeOrTerminal: Self.isCodeOrTerminal(current, resolved: resolved),
-                        method: insertionMethod, typingApps: typedInsertionApps,
-                        // Half a message must not be sent, nor half a command
-                        // run: no Return, and no typed line break in a terminal.
-                        autoSendMode: cutShort == nil ? autoSendMode : .off, autoSendApps: cutShort == nil ? autoSendApps : []
+                        isCodeOrTerminal: isCodeOrTerminal, method: insertionMethod, typingApps: typedInsertionApps,
+                        // Half a message must not be sent.
+                        autoSendMode: cutShort == nil ? autoSendMode : .off, autoSendApps: autoSendApps
                     )
                     if delivery.text != output.text {
                         // "Send it" asked for Return; it isn't part of the text.

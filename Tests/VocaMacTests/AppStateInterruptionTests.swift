@@ -1,4 +1,4 @@
-// InterruptedDictationTests.swift
+// AppStateInterruptionTests.swift
 // VocaMac
 
 import XCTest
@@ -6,7 +6,7 @@ import XCTest
 
 /// A dictation ended by something other than the user keeps what was said.
 @MainActor
-final class InterruptedDictationTests: XCTestCase {
+final class AppStateInterruptionTests: XCTestCase {
 
     private func waitUntil(_ condition: () -> Bool) async {
         for _ in 0..<500 where !condition() { try? await Task.sleep(nanoseconds: 5_000_000) }
@@ -113,6 +113,7 @@ final class InterruptedDictationTests: XCTestCase {
         XCTAssertEqual(mocks.textInjector.injectCallCount, 2)
         XCTAssertEqual(mocks.textInjector.lastDeliveryOptions?.pressesReturn, false, "The user didn't end it")
         XCTAssertEqual(mocks.transcriber.lastTranscribedAudioData?.count, 8_000)
+        XCTAssertTrue(appState.inputDeviceFallbackNotice?.contains("disconnected") == true)
     }
 
     func testPauseForAppsHoldsTheDictationThenUnloads() async {
@@ -129,10 +130,18 @@ final class InterruptedDictationTests: XCTestCase {
         XCTAssertFalse(appState.isRecording)
     }
 
+    func testSeveralLinesCutShortNeverReachACommandLine() {
+        XCTAssertFalse(AppState.canDeliver("cd src\nrm", cutShort: .microphoneLost, toCommandLine: true))
+        XCTAssertTrue(AppState.canDeliver("cd src", cutShort: .microphoneLost, toCommandLine: true))
+        XCTAssertTrue(AppState.canDeliver("Hello\nthere", cutShort: .microphoneLost, toCommandLine: false))
+        XCTAssertTrue(AppState.canDeliver("cd src\nls", cutShort: nil, toCommandLine: true))
+        XCTAssertFalse(AppState.canDeliver("Hello", cutShort: .pausedForApp, toCommandLine: false))
+    }
+
     func testNothingToKeepLeavesTheHeldTextAlone() {
         let (appState, _) = AppState.makeTestState()
         appState.heldOutput = "Earlier text"
-        appState.holdUndelivered(" ", pausedForApp: true)
+        appState.holdUndelivered(" ", cutShort: .pausedForApp)
         XCTAssertEqual(appState.heldOutput, "Earlier text")
         XCTAssertEqual(appState.appStatus, .idle)
     }

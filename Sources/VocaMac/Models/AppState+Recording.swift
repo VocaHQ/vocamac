@@ -1576,9 +1576,11 @@ extension AppState {
         guard heard > 0 else { return false }
         VocaLogger.warning(.appState, "The microphone opened early was disconnected — keeping what it heard")
         early.lostMicrophone = true
-        // With the key already up, all of it was heard: nothing is cut short.
-        if early.releasedAtSampleCount == nil { early.interruption = .microphoneLost }
-        early.releasedAtSampleCount = min(early.releasedAtSampleCount ?? heard, heard)
+        // With the key already up and everything until then heard, nothing is
+        // cut short. The last words may still be missing right after key-up.
+        let releasedAt = early.releasedAtSampleCount ?? .max
+        if heard < releasedAt { early.interruption = .microphoneLost }
+        early.releasedAtSampleCount = min(releasedAt, heard)
         if isLoadingModelForRecording {
             pendingStopDuringModelLoad = .transcribe
             closeEarlyCapture(early)

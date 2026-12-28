@@ -698,9 +698,10 @@ enum WritingStyleEngine {
         while wordStart > 0, isWordUnit(text.character(at: wordStart - 1)) { wordStart -= 1 }
         let next = word(from: skipSpaces(from: index + 1))
         let following = word(from: skipSpaces(from: next.end))
+        let third = word(from: skipSpaces(from: following.end))
         return OrphanedComma.isOrphaned(
             before: word(from: wordStart).text, next: next.text, following: following.text,
-            third: word(from: skipSpaces(from: following.end)).text
+            rest: [third.text, word(from: skipSpaces(from: third.end)).text]
         )
     }
 

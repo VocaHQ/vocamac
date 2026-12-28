@@ -19,11 +19,11 @@ enum OrphanedComma {
     ///   - before: The word before the comma, lowercased.
     ///   - next: The word after it.
     ///   - following: The word after that, which tells "you know" from "you".
-    ///   - third: The word after `following`, which tells "to be clear" from
-    ///     "to be there".
-    static func isOrphaned(before: String, next: String, following: String, third: String = "") -> Bool {
+    ///   - rest: The two words after `following`, which tell "to be clear"
+    ///     and "to be completely honest" from "to be there".
+    static func isOrphaned(before: String, next: String, following: String, rest: [String] = []) -> Bool {
         guard !before.isEmpty, !next.isEmpty else { return false }
-        if next == "to", following == "be", toBeAsides.contains(third) { return false }
+        if next == "to", following == "be", rest.contains(where: toBeAsides.contains) { return false }
         guard !asideOpeners.contains(next), !asides.contains("\(next) \(following)") else { return false }
         // "yes we can, uh, we should": a new clause, unless a joining word
         // leads into it ("and, uh, I think").

@@ -524,7 +524,7 @@ final class HotKeyManager: @unchecked Sendable {
             if handleModifierKeyEvent(keyCode: keyCode, event: event) {
                 return true
             }
-            return handleModifierReleaseDuringCombo(flags: event.flags)
+            return handleModifierReleaseDuringCombo(keyCode: keyCode, flags: event.flags)
         } else if type == .keyDown || type == .keyUp {
             let isKeyDown = type == .keyDown
             if handleCancelKeyEvent(keyCode: keyCode, isKeyDown: isKeyDown, event: event) {
@@ -617,9 +617,13 @@ final class HotKeyManager: @unchecked Sendable {
     ///
     /// Does not consume the event — the modifier that changed isn't the
     /// configured target key, so the frontmost app should still see it.
-    private func handleModifierReleaseDuringCombo(flags: CGEventFlags) -> Bool {
+    private func handleModifierReleaseDuringCombo(keyCode: Int, flags: CGEventFlags) -> Bool {
         guard isBaseKeyHeld, mode == .pushToTalk, !requiredModifiers.isEmpty else { return false }
-        guard !requiredModifiers.isSubset(of: HotKeyModifiers(cgEventFlags: flags)) else { return false }
+        // F5 reports Fn itself; another modifier's event doesn't carry it.
+        // Fn's own release still counts: with media keys on, F5 needs it held.
+        let held = CarbonHotKeyRegistry.keysThatReportFn.contains(targetKeyCode) && keyCode != 63
+            ? requiredModifiers.subtracting(.function) : requiredModifiers
+        guard !held.isSubset(of: HotKeyModifiers(cgEventFlags: flags)) else { return false }
         VocaLogger.warning(.hotKeyManager, "Combo modifier released while base key held — forcing STOP")
         // Leave isBaseKeyHeld set so the base key's eventual real key-up is
         // still consumed (reserving it from the frontmost app), even though

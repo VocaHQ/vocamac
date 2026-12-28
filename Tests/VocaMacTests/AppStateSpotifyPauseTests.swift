@@ -12,6 +12,10 @@ import XCTest
 @MainActor
 final class AppStateSpotifyPauseTests: XCTestCase {
 
+    private func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<500 where !condition() { try? await Task.sleep(nanoseconds: 5_000_000) }
+    }
+
     override func tearDown() {
         TestDefaults.store.removeObject(forKey: PreferenceKey.pauseSpotifyEnabled)
         TestDefaults.store.removeObject(forKey: PreferenceKey.duckOtherAudioEnabled)
@@ -119,8 +123,8 @@ final class AppStateSpotifyPauseTests: XCTestCase {
 
         await appState.startRecording()
         mocks.audioEngine.onAudioDeviceChanged?()
-        // The handler hops to the main actor.
-        for _ in 0..<5 { await Task.yield() }
+        // The handler hops to the main actor, then takes the audio back.
+        await waitUntil { !appState.isRecording }
 
         XCTAssertFalse(appState.isRecording)
         XCTAssertEqual(mocks.spotifyPauser.resumeCallCount, 1)

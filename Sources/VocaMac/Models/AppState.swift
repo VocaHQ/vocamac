@@ -1517,7 +1517,7 @@ final class AppState: ObservableObject {
         audioEngine.onAudioDeviceChanged = { [weak self] in
             Task { @MainActor in
                 guard let self = self else { return }
-                if self.handledDeviceChangeWithoutRecovery() { return }
+                if await self.handledDeviceChange() { return }
                 VocaLogger.warning(.appState, "Audio device changed — recovering from interrupted recording")
                 self.recordingGeneration = UUID()
                 self.discardRecordingState()
@@ -2187,7 +2187,7 @@ final class AppState: ObservableObject {
             return
         }
         queuedRecordingStart = nil
-        let releasedAt = earlyCapture?.releasedAtSampleCount
+        let (releasedAt, interruption) = (earlyCapture?.releasedAtSampleCount, earlyCapture?.interruption)
         VocaLogger.info(.appState, "Previous dictation delivered — starting the queued one")
         if queued.isHandsFree { isHandsFreeSession = true }
         dictationTrigger = queued.trigger
@@ -2200,7 +2200,7 @@ final class AppState: ObservableObject {
         // Its key already came up: finish it now, with only the audio from
         // while the key was down.
         if let releasedAt, isCapturingAudio {
-            await stopRecordingAndTranscribe(endsHotKeyToggle: true, keepingFirst: releasedAt)
+            await finishEarlyRecording(keepingFirst: releasedAt, cutShort: interruption)
         }
         // A start that never reached the microphone leaves nothing to adopt.
         discardEarlyCapture()
@@ -3132,9 +3132,12 @@ extension AppState {
 
     /// Record a dictation in history before it is transcribed. Returns nil
     /// when history is off.
-    func beginHistoryEntry(audio: [Float]) async -> UUID? {
-        let target = frontmostAppResolver.currentFrontmostApp() ?? pendingTargetApp
-        guard historyRecords(target) else {
+    ///
+    /// The app a pause opened may be in front already, though the dictation
+    /// was for the one before it: neither may be excluded from History.
+    func beginHistoryEntry(audio: [Float], cutShort: DictationInterruption? = nil) async -> UUID? {
+        let target = (cutShort == .pausedForApp ? pendingTargetApp : nil) ?? frontmostAppResolver.currentFrontmostApp() ?? pendingTargetApp
+        guard historyRecords(target), cutShort != .pausedForApp || historyRecords(frontmostAppResolver.currentFrontmostApp()) else {
             if historyEnabled {
                 VocaLogger.info(.history, "Not saving this dictation: \(target?.displayName ?? "the app") is excluded from History")
             }

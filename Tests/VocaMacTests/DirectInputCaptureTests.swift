@@ -87,6 +87,16 @@ final class InputChunkerTests: XCTestCase {
         XCTAssertEqual(emitted, (0..<4_332).map(Float.init), "in order, nothing dropped")
     }
 
+    func testFlushHandsOverAPartialChunkOnce() throws {
+        let chunker = try XCTUnwrap(InputChunker(format: format, maxPieceFrames: 512))
+        chunker.append(piece(from: 0, frames: 300)) { _ in XCTFail("not full yet") }
+        var emitted: [Float] = []
+        for _ in 0..<2 {
+            chunker.flush { emitted += UnsafeBufferPointer(start: $0.floatChannelData![0], count: Int($0.frameLength)) }
+        }
+        XCTAssertEqual(emitted, (0..<300).map(Float.init))
+    }
+
     func testResetDropsAPartialChunk() throws {
         let chunker = try XCTUnwrap(InputChunker(format: format, maxPieceFrames: 512))
         chunker.append(piece(from: 0, frames: 512)) { _ in XCTFail("not full yet") }

@@ -47,5 +47,8 @@ final class SecureInputFallbackTests: XCTestCase {
         // Right Option alone never needs the fallback: flagsChanged still arrives.
         XCTAssertFalse(CarbonHotKeyRegistry.isRegistrable(HotKeyCombo(keyCode: 61, modifiers: [])))
         XCTAssertFalse(CarbonHotKeyRegistry.isRegistrable(HotKeyCombo(keyCode: 49, modifiers: [.function])))
+        // macOS reports Fn with F5 and the arrows even when it isn't held.
+        XCTAssertTrue(CarbonHotKeyRegistry.isRegistrable(HotKeyCombo(keyCode: 96, modifiers: [.function])))
+        XCTAssertTrue(CarbonHotKeyRegistry.isRegistrable(HotKeyCombo(keyCode: 123, modifiers: [.function, .option])))
     }
 }

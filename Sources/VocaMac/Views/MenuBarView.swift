@@ -276,7 +276,7 @@ struct MenuBarView: View {
                     appState.copyHeldOutput()
                 }
             }
-            Text("The destination changed before it could be typed.")
+            Text("This wasn't typed. Copy it to paste where you want.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(held)
@@ -330,8 +330,12 @@ struct MenuBarView: View {
             return AnyView(Label(fallbackNotice, systemImage: "exclamationmark.triangle.fill").foregroundStyle(VocaDesign.warning))
         }
         if appState.isSecureInputActive, appState.hotKeyIsKeyed {
-            return AnyView(Label("Secure keyboard entry is on in another app. Your shortcut still works through a fallback.",
-                                 systemImage: "lock.fill").foregroundStyle(.secondary))
+            return AnyView(Label(
+                appState.hotKeyWorksUnderSecureInput
+                    ? "Secure keyboard entry is on in another app. Your shortcut still works through a fallback."
+                    : "Secure keyboard entry is on in another app. A shortcut with Fn won't work until it is off.",
+                systemImage: "lock.fill"
+            ).foregroundStyle(.secondary))
         }
         if appState.isRecording {
             return AnyView(Text("Stop recording before changing the microphone.").foregroundStyle(.secondary))
@@ -363,6 +367,7 @@ struct MenuBarView: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Cancel and use the app's usual style")
+                .accessibilityLabel("Cancel the style for the next dictation")
             }
         }
     }

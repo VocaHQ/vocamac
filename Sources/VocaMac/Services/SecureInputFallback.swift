@@ -133,8 +133,17 @@ final class CarbonHotKeyRegistry {
     }
 
     static func isRegistrable(_ combo: HotKeyCombo) -> Bool {
-        !combo.modifiers.contains(.function) && !KeyCodeReference.isModifierKeyCode(combo.keyCode)
+        (!combo.modifiers.contains(.function) || keysThatReportFn.contains(combo.keyCode))
+            && !KeyCodeReference.isModifierKeyCode(combo.keyCode)
     }
+
+    /// F1–F20, the arrows, Home, End, Page Up/Down, Help and Forward Delete:
+    /// macOS sets the Fn flag on these whether or not Fn is held, so a
+    /// recorded F5 carries it. Carbon matches them by key code alone.
+    static let keysThatReportFn: Set<Int> = [
+        122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90,
+        123, 124, 125, 126, 115, 119, 116, 121, 114, 117,
+    ]
 
     static func carbonModifiers(_ modifiers: HotKeyModifiers) -> UInt32 {
         var flags: UInt32 = 0

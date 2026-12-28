@@ -101,8 +101,10 @@ enum WritingStyleEngine {
         case .leaveAsIs:
             break
         case .stripTrailingPeriod:
-            // In a command or a path "etc." is a name with a dot added.
-            result = DictationOutputFormatter.stripTrailingPeriod(result, keepsAbbreviations: !rules.pathStitching)
+            // Styles for commands (Code, Terminal: paths, and no sentence
+            // capitals): there "etc." is a name with a dot added.
+            let isForCommands = rules.pathStitching && rules.capitalization == .off
+            result = DictationOutputFormatter.stripTrailingPeriod(result, keepsAbbreviations: !isForCommands)
         case .ensurePeriod:
             result = DictationOutputFormatter.ensureTerminalPeriod(result)
         }
@@ -695,9 +697,11 @@ enum WritingStyleEngine {
         var wordStart = index
         while wordStart > 0, isWordUnit(text.character(at: wordStart - 1)) { wordStart -= 1 }
         let next = word(from: skipSpaces(from: index + 1))
+        let following = word(from: skipSpaces(from: next.end))
+        let third = word(from: skipSpaces(from: following.end))
         return OrphanedComma.isOrphaned(
-            before: word(from: wordStart).text, next: next.text,
-            following: word(from: skipSpaces(from: next.end)).text
+            before: word(from: wordStart).text, next: next.text, following: following.text,
+            rest: [third.text, word(from: skipSpaces(from: third.end)).text]
         )
     }
 

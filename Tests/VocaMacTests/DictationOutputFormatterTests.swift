@@ -139,4 +139,17 @@ final class DictationOutputFormatterTests: XCTestCase {
         XCTAssertEqual(DictationOutputFormatter.stripTrailingPeriod("Dinner at 8 pm."), "Dinner at 8 pm")
         XCTAssertEqual(DictationOutputFormatter.stripTrailingPeriod("ls etc.", keepsAbbreviations: false), "ls etc")
     }
+
+    func testOnlyStylesThatWriteSentencesKeepAnAbbreviationsPeriod() {
+        var notes = WritingStyle.notes.defaultRules
+        notes.terminalPunctuation = .stripTrailingPeriod
+        func apply(_ text: String, _ rules: WritingStyleRules) -> String {
+            WritingStyleEngine.format(text, rules: rules, globalAutoCapitalize: true, globalTrailingSpace: false)
+        }
+        XCTAssertEqual(apply("Dinner at 8 p.m.", notes), "Dinner at 8 p.m.")
+        XCTAssertEqual(apply("ls etc.", WritingStyle.terminal.defaultRules), "ls etc")
+        notes.capitalization = .off
+        notes.pathStitching = false
+        XCTAssertEqual(apply("dinner at 8 p.m.", notes), "dinner at 8 p.m.", "Leaving case alone is not a command style")
+    }
 }

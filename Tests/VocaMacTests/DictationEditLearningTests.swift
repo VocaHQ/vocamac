@@ -109,6 +109,11 @@ final class DictationEditLearningTests: XCTestCase {
     func testLearnedFillersAreRemoved() {
         XCTAssertEqual(PersonalFillers.remove(["basically"], from: "Basically, we ship Friday.").text, "We ship Friday.")
         XCTAssertEqual(PersonalFillers.remove(["basically"], from: "It is basically done.").text, "It is done.")
+        XCTAssertEqual(PersonalFillers.remove(["basically"], from: "It was, basically, done.", isEnglish: true).text, "It was done.")
+        XCTAssertEqual(
+            PersonalFillers.remove(["basically"], from: "Ich weiß, was, basically, wenn es regnet, passiert.").text,
+            "Ich weiß, was, wenn es regnet, passiert.", "German sets a clause off with that comma"
+        )
         XCTAssertEqual(PersonalFillers.remove(["actually"], from: "It works, actually.").text, "It works.")
     }
 

@@ -50,4 +50,15 @@ final class VocabularyBoostAutoDownloadTests: XCTestCase {
         XCTAssertFalse(downloads(status: .downloading))
         XCTAssertFalse(downloads(status: .failed("offline")))
     }
+
+    @MainActor
+    func testAFailedRemovalCanBeTriedAgain() {
+        let (appState, _) = AppState.makeTestState()
+        appState.selectedModelSize = ModelSize.cohereTranscribeNano.rawValue
+        appState.vocabularyBoostStatus = .removalFailed("disk error")
+        XCTAssertTrue(appState.showsVocabularyBoostOption)
+        XCTAssertFalse(VocabularyBoostStatus.downloadsAutomatically(
+            model: .parakeetV3, vocabulary: "NVIDIA", status: .removalFailed("disk error"), removedByUser: false
+        ))
+    }
 }

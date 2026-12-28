@@ -174,7 +174,7 @@ enum PersonalFillers {
 
     /// `text` without the learned fillers, with the punctuation they leave
     /// behind repaired (see `WritingStyleEngine.removeWordRuns`).
-    static func remove(_ fillers: [String], from text: String) -> (text: String, removed: Int) {
+    static func remove(_ fillers: [String], from text: String, isEnglish: Bool = false) -> (text: String, removed: Int) {
         let wanted = fillers.map { $0.lowercased() }.filter { learnable.contains($0) }
         guard !wanted.isEmpty, !text.isEmpty else { return (text, 0) }
         let alternatives = wanted.sorted { $0.count > $1.count }
@@ -200,7 +200,7 @@ enum PersonalFillers {
             return ".!?…\n\r".unicodeScalars.contains(scalar) ? match.range : nil
         }
         guard !ranges.isEmpty else { return (text, 0) }
-        let result = WritingStyleEngine.removeWordRuns(ranges, from: text)
+        let result = WritingStyleEngine.removeWordRuns(ranges, from: text, isEnglish: isEnglish)
         return (result.trimmingCharacters(in: .whitespaces), ranges.count)
     }
 

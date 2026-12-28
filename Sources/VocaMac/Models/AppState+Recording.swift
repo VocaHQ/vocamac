@@ -435,7 +435,7 @@ extension AppState {
 
         // The dictation ended while the model loaded and its microphone has
         // closed, or was lost: nothing is recording, so say and silence nothing.
-        if adoptedCapture?.heldAudio != nil || adoptedCapture?.interruption != nil { return }
+        if adoptedCapture?.heldAudio != nil || adoptedCapture?.lostMicrophone == true { return }
 
         cursorOverlay.transitionToRecording()
         // Announced now, not when the status changed: until the microphone is
@@ -1576,6 +1576,8 @@ extension AppState {
         guard heard > 0 else { return false }
         VocaLogger.warning(.appState, "The microphone opened early was disconnected — keeping what it heard")
         early.lostMicrophone = true
+        // With the key already up, all of it was heard: nothing is cut short.
+        if early.releasedAtSampleCount == nil { early.interruption = .microphoneLost }
         early.releasedAtSampleCount = min(early.releasedAtSampleCount ?? heard, heard)
         if isLoadingModelForRecording {
             pendingStopDuringModelLoad = .transcribe
@@ -1637,7 +1639,7 @@ final class EarlyCapture {
     /// Its microphone was disconnected, so it can't hear any more.
     var lostMicrophone = false
     /// What ended it, when that wasn't the user.
-    var interruption: DictationInterruption? { lostMicrophone ? .microphoneLost : nil }
+    var interruption: DictationInterruption?
     /// The recording that took this capture over, by its generation.
     var adoptedBy: UUID?
 

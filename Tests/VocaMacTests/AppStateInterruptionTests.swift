@@ -46,6 +46,8 @@ final class AppStateInterruptionTests: XCTestCase {
         let originalMode = appState.autoSendMode
         defer { appState.autoSendMode = originalMode }
         appState.autoSendMode = .always
+        // Return is never pressed without a known app in front.
+        mocks.frontmostAppResolver.frontmostApp = RunningAppSnapshot(displayName: "Notes", bundleIdentifier: "com.apple.Notes")
         mocks.audioEngine.stopRecordingResult = speech
         await appState.startRecording()
 
@@ -91,6 +93,8 @@ final class AppStateInterruptionTests: XCTestCase {
         let originalMode = appState.autoSendMode
         defer { appState.autoSendMode = originalMode }
         appState.autoSendMode = .always
+        // Return is never pressed without a known app in front.
+        mocks.frontmostAppResolver.frontmostApp = RunningAppSnapshot(displayName: "Notes", bundleIdentifier: "com.apple.Notes")
         let gate = StepGate()
         mocks.transcriber.transcribeGate = gate
         await appState.startRecording()
@@ -114,6 +118,38 @@ final class AppStateInterruptionTests: XCTestCase {
         XCTAssertEqual(mocks.textInjector.lastDeliveryOptions?.pressesReturn, false, "The user didn't end it")
         XCTAssertEqual(mocks.transcriber.lastTranscribedAudioData?.count, 8_000)
         XCTAssertTrue(appState.inputDeviceFallbackNotice?.contains("disconnected") == true)
+    }
+
+    func testMicrophoneLostAfterTheKeyCameUpIsNotCutShort() async {
+        let (appState, mocks) = AppState.makeTestState()
+        mocks.audioEngine.stopRecordingResult = speech
+        appState.captureClock = { 0 }
+        let originalMode = appState.autoSendMode
+        defer { appState.autoSendMode = originalMode }
+        appState.autoSendMode = .always
+        // Return is never pressed without a known app in front.
+        mocks.frontmostAppResolver.frontmostApp = RunningAppSnapshot(displayName: "Notes", bundleIdentifier: "com.apple.Notes")
+        let gate = StepGate()
+        mocks.transcriber.transcribeGate = gate
+        await appState.startRecording()
+        let stop = Task { await appState.stopRecordingAndTranscribe() }
+        let reachedGate = await gate.waitUntilReached()
+        XCTAssertTrue(reachedGate)
+
+        await appState.startRecording()
+        await waitUntil { mocks.audioEngine.isCurrentlyRecording && mocks.audioEngine.onAudioSamples != nil }
+        mocks.audioEngine.onAudioSamples?([Float](repeating: 0.2, count: 8_000), 0)
+        await appState.stopRecordingAndTranscribe()
+        mocks.audioEngine.onAudioDeviceChanged?()
+        await waitUntil { appState.earlyCapture?.lostMicrophone == true }
+        gate.open()
+        await stop.value
+
+        await waitUntil { mocks.textInjector.injectCallCount == 2 }
+        XCTAssertEqual(mocks.textInjector.injectCallCount, 2)
+        XCTAssertEqual(mocks.textInjector.lastDeliveryOptions?.pressesReturn, true, "The user ended it before the microphone went")
+        XCTAssertEqual(mocks.transcriber.lastTranscribedAudioData?.count, 8_000)
+        XCTAssertNil(appState.inputDeviceFallbackNotice)
     }
 
     func testPauseForAppsHoldsTheDictationThenUnloads() async {

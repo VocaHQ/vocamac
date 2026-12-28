@@ -41,7 +41,8 @@ final class OrphanedCommaTests: XCTestCase {
     }
 
     func testToBeClearKeepsItsComma() {
-        XCTAssertFalse(OrphanedComma.isOrphaned(before: "call", next: "to", following: "be"))
-        XCTAssertTrue(OrphanedComma.isOrphaned(before: "call", next: "to", following: "ask"))
+        func cleaned(_ text: String) -> String { WritingStyleEngine.removeHesitations(text, prose: true).text }
+        XCTAssertEqual(cleaned("We can call, uh, to be clear, about the bill."), "We can call, to be clear, about the bill.")
+        XCTAssertEqual(cleaned("I want, uh, to be there."), "I want to be there.")
     }
 }

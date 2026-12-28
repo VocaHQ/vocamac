@@ -39,4 +39,15 @@ final class OrphanedCommaTests: XCTestCase {
         XCTAssertFalse(isOrphaned("", "oranges"))
         XCTAssertFalse(isOrphaned("the", ""))
     }
+
+    func testToBeClearKeepsItsComma() {
+        func cleaned(_ text: String) -> String { WritingStyleEngine.removeHesitations(text, prose: true).text }
+        XCTAssertEqual(cleaned("We can call, uh, to be clear, about the bill."), "We can call, to be clear, about the bill.")
+        XCTAssertEqual(
+            cleaned("We should, uh, to be completely honest, cancel the trip."),
+            "We should, to be completely honest, cancel the trip."
+        )
+        XCTAssertEqual(cleaned("I want, uh, to be there."), "I want to be there.")
+        XCTAssertEqual(cleaned("I want, uh, to be called Frank."), "I want to be called Frank.")
+    }
 }

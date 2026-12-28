@@ -168,7 +168,7 @@ extension AppState {
             vocabularyBoostRemovedByUser = true
         } catch {
             VocaLogger.error(.appState, "Could not remove vocabulary boost: \(error.localizedDescription)")
-            vocabularyBoostStatus = .failed(error.localizedDescription)
+            vocabularyBoostStatus = .removalFailed(error.localizedDescription)
         }
     }
 

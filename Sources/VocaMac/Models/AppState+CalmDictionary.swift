@@ -184,7 +184,7 @@ extension AppState {
     /// of them while the model is on this Mac, so it can be removed.
     var showsVocabularyBoostOption: Bool {
         guard let model = ModelSize(rawValue: selectedModelSize), model.engine == .parakeet else { return false }
-        return vocabularyBoostStatus == .ready || (model.reportsWordTimings && !vocabularyTerms.isEmpty)
+        return vocabularyBoostStatus.isRemovable || (model.reportsWordTimings && !vocabularyTerms.isEmpty)
     }
 
     func checkVocabularyTerm(_ word: String, editing: String? = nil) -> DictionaryEntryCheck {

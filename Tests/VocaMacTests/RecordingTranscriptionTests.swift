@@ -659,6 +659,10 @@ extension RecordingTranscriptionTests {
             "Is this the shop you bought it from"
         )
         XCTAssertEqual(split("We ran out of flour.", "We ran out of flour, so we baked nothing."), "We ran out of flour,")
+        XCTAssertEqual(
+            split("We ran out — out of flour.", "We ran out out of flour so we baked nothing."), "We ran out — out of flour",
+            "a lone dash is no word"
+        )
         XCTAssertNil(split("We ran out of flour.", "We ran out of flour. So we baked nothing."), "both heard a stop")
         XCTAssertNil(split("We ran out of flour.", "We ran out of flour So we baked nothing."), "a capital starts a sentence")
         XCTAssertNil(split("Can we go?", "“Can we go?” she asked."), "the mark is inside the quotes")

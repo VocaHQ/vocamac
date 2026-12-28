@@ -508,6 +508,21 @@ final class HistoryExclusionDeliveryTests: XCTestCase {
         XCTAssertEqual(appState.lastDictationText, mocks.textInjector.lastInjectedText)
     }
 
+    func testAnAppPauseHonorsTheHistorySettingOfBothApps() async {
+        for (first, second, saved) in [(notes, vault, 0), (vault, notes, 0), (notes, notes, 1)] {
+            let (appState, mocks) = AppState.makeTestState()
+            appState.addHistoryExcludedApp(AutoPauseAppEntry.from(snapshot: vault))
+            mocks.audioEngine.stopRecordingResult = speech
+            mocks.frontmostAppResolver.frontmostApp = first
+            await appState.startRecording()
+            mocks.frontmostAppResolver.frontmostApp = second
+            await appState.stopRecordingAndTranscribe(endsHotKeyToggle: true, cutShort: .pausedForApp)
+
+            XCTAssertEqual(appState.historyStore.entries.count, saved, "\(first.displayName) to \(second.displayName)")
+            XCTAssertEqual(appState.heldOutput?.isEmpty, false, "The text is kept in the menu bar either way")
+        }
+    }
+
     func testInAppTestDictationDoesNotReplaceTheLastDelivered() async {
         let (appState, mocks) = AppState.makeTestState()
         mocks.frontmostAppResolver.frontmostApp = notes

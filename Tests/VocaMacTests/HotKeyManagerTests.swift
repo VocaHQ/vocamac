@@ -415,6 +415,27 @@ final class HotKeyManagerComboTests: XCTestCase {
         manager.resetKeyState()
     }
 
+    func testReleasingFnEndsAHeldFunctionKey() throws {
+        let manager = HotKeyManager()
+        manager.updateConfiguration(keyCode: 96, mode: .pushToTalk, doubleTapThreshold: 1.0, safetyTimeout: 5.0, modifiers: .function)
+        let started = expectation(description: "Recording starts")
+        let stopped = expectation(description: "Recording stops")
+        manager.onRecordingStart = { started.fulfill() }
+        manager.onRecordingStop = { stopped.fulfill() }
+        guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 96, keyDown: true),
+              let fnUp = CGEvent(keyboardEventSource: nil, virtualKey: 63, keyDown: false) else {
+            throw XCTSkip("Could not create key events")
+        }
+        [down, fnUp].forEach(markAsExternal)
+        down.flags = .maskSecondaryFn
+        fnUp.flags = []
+        XCTAssertTrue(manager._handleTestEvent(type: .keyDown, event: down))
+        wait(for: [started], timeout: 1.0)
+        _ = manager._handleTestEvent(type: .flagsChanged, event: fnUp)
+        wait(for: [stopped], timeout: 1.0)
+        manager.resetKeyState()
+    }
+
     func testComboDoubleTapTiming() throws {
         let manager = HotKeyManager()
         manager.updateConfiguration(keyCode: 49, mode: .doubleTapToggle, doubleTapThreshold: 1.0, safetyTimeout: 5.0, modifiers: .control)

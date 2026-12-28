@@ -3133,11 +3133,11 @@ extension AppState {
     /// Record a dictation in history before it is transcribed. Returns nil
     /// when history is off.
     ///
-    /// The app a pause opened may be in front already; the dictation was for
-    /// the one before it, and that one's History setting counts.
+    /// The app a pause opened may be in front already, though the dictation
+    /// was for the one before it: neither may be excluded from History.
     func beginHistoryEntry(audio: [Float], cutShort: DictationInterruption? = nil) async -> UUID? {
         let target = (cutShort == .pausedForApp ? pendingTargetApp : nil) ?? frontmostAppResolver.currentFrontmostApp() ?? pendingTargetApp
-        guard historyRecords(target) else {
+        guard historyRecords(target), cutShort != .pausedForApp || historyRecords(frontmostAppResolver.currentFrontmostApp()) else {
             if historyEnabled {
                 VocaLogger.info(.history, "Not saving this dictation: \(target?.displayName ?? "the app") is excluded from History")
             }

@@ -23,7 +23,8 @@ enum OrphanedComma {
     ///     and "to be completely honest" from "to be there".
     static func isOrphaned(before: String, next: String, following: String, rest: [String] = []) -> Bool {
         guard !before.isEmpty, !next.isEmpty else { return false }
-        if next == "to", following == "be", rest.contains(where: toBeAsides.contains) { return false }
+        if next == "to", following == "be",
+           let word = rest.first(where: { !intensifiers.contains($0) }), toBeAsides.contains(word) { return false }
         guard !asideOpeners.contains(next), !asides.contains("\(next) \(following)") else { return false }
         // "yes we can, uh, we should": a new clause, unless a joining word
         // leads into it ("and, uh, I think").
@@ -65,6 +66,9 @@ enum OrphanedComma {
     ]
     /// "to be clear" is an aside; "to be there" is not.
     private static let toBeAsides: Set<String> = ["clear", "honest", "fair", "frank", "precise"]
+    private static let intensifiers: Set<String> = [
+        "completely", "perfectly", "totally", "absolutely", "entirely", "brutally", "very", "really", "quite", "more",
+    ]
 
     /// Words that start a clause rather than name a thing.
     private static let clauseWords: Set<String> = [

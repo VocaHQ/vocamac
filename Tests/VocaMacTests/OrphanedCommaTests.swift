@@ -48,5 +48,6 @@ final class OrphanedCommaTests: XCTestCase {
             "We should, to be completely honest, cancel the trip."
         )
         XCTAssertEqual(cleaned("I want, uh, to be there."), "I want to be there.")
+        XCTAssertEqual(cleaned("I want, uh, to be called Frank."), "I want to be called Frank.")
     }
 }

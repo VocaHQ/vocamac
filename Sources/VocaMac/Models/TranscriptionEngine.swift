@@ -19,6 +19,7 @@ enum PreferenceKey {
     static let appendTrailingSpace = "vocamac.appendTrailingSpace"
     static let autoCapitalize = "vocamac.autoCapitalize"
     static let numbersAsDigits = "vocamac.numbersAsDigits"
+    static let numbersSpelledOut = "vocamac.numbersSpelledOut"
     static let numberSymbols = "vocamac.numberSymbols"
     static let spokenEmoji = "vocamac.spokenEmoji"
     static let pauseParagraphs = "vocamac.pauseParagraphs"

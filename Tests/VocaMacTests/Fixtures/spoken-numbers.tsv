@@ -111,8 +111,12 @@ twelve oh five pm	12:05 pm	"oh" minutes
 five fifteen p.m.	5:15 p.m.	dotted meridiem
 two thirty five PM	2:35 PM	tens + unit minutes
 seven thirty	seven thirty	no meridiem, ambiguous
-meet me at seven thirty	meet me at seven thirty	no meridiem
-at five fifteen	at five fifteen	no meridiem
+meet me at seven thirty	meet me at 7:30	"at" and the clause ends
+at five fifteen	at 5:15	"at" and the clause ends
+let's meet at seven thirty tomorrow	let's meet at 7:30 tomorrow	"at" and a day
+open until ten thirty, then closed	open until 10:30, then closed	"until" and a comma
+at five fifteen people left	at five fifteen people left	a count follows
+sell it at two fifty	sell it at two fifty	a price
 six pm at office	6 pm at office	hour only
 call me at eight am	call me at 8 am	hour only
 the meeting is at eleven o'clock	the meeting is at 11 o'clock	o'clock
@@ -188,6 +192,61 @@ version 2.1 is out	version 2.1 is out	digits already
 मुझे तीन कॉपी चाहिए	मुझे तीन कॉपी चाहिए	not English
 necesito cinco copias	necesito cinco copias	not English
 
+# Names keep their words
+I use three JS for this	I use three JS for this	a library, not a count
+three js	three js	the name alone
+Three.js is great	Three.js is great	the name with its dot
+we have three JS files	we have 3 JS files	a count of files
+open three.py	open three.py	a file name
+the Three Blue One Brown videos	the Three Blue One Brown videos	capitalised by the engine
+blue, three blue, one brown	blue, three blue, one brown	the same name, split by the engine
+Chapter Three	Chapter 3	a numbering word
+Python Three	Python 3	a version
+I need Twenty people	I need 20 people	a stray capital is not a name
+two-factor authentication	two-factor authentication	part of the word
+two factor authentication	two factor authentication	the same without its hyphen
+a three-way call	a three-way call	part of the word
+a five-minute call	a 5-minute call	a unit
+a three-day trip	a 3-day trip	a duration
+twenty two factor	22 factor	the number wins over the idiom
+# Zero as "no"
+zero bloatware	zero bloatware	emphasis, not a value
+I have zero idea	I have zero idea	emphasis
+zero results	0 results	a count
+from zero to ten	from 0 to 10	a range
+zero percent	0 percent	a unit
+# One where its neighbours are figures
+one	1	the whole dictation is a number
+One.	1.	the whole dictation is a number
+ten	10	the whole dictation is a number
+step one	step 1	like "step two"
+version one is out	version 1 is out	a numbering word
+the release one of us made	the release one of us made	pronoun
+number one priority	number one priority	idiom
+one, two, three	1, 2, 3	one series, one way
+I want this one, two of those	I want this one, 2 of those	"this one" is a pronoun
+# A count before a size
+two five hundred twelve GB drives	two 512 GB drives	the count stays a word
+two twenty minute calls	two 20 minute calls	the count stays a word
+five ten minutes	five ten minutes	a guess, not a count
+# Codes nobody counts in
+five eight five double zero	58500	no cue needed
+two four six eight	two four six eight	counting
+one two one two	one two one two	a microphone check
+# Lakh and crore
+fifty lakh	50 lakh	keeps its scale word
+two point five crore	2.5 crore	decimal
+one lakh twenty thousand	1,20,000	Indian grouping
+two crore fifty lakh	2,50,00,000	Indian grouping
+# Dates with a year
+June twenty twenty six	June 2026	month before the year
+June twenty five	June 25	a day, not a year
+# Fixed forms
+three d	3D	fixed written form
+five g	5G	fixed written form
+split it fifty fifty	split it 50/50	fixed written form
+fifty megabytes	50 megabytes	unit
+
 ## symbols
 fifty percent off	50% off	percent sign
 twenty five per cent	25%	"per cent"
@@ -228,3 +287,8 @@ the fifth element	the fifth element	no month
 second thoughts	second thoughts	bare "second"
 a twenty second delay	a 20 second delay	"second" as a unit
 two first	two first	not an ordinal
+five dollars fifty cents	$5.50	cents without "and"
+fifty lakh rupees	₹50 lakh	lakh with a currency
+five hundred yen	¥500	yen
+my two cents	my two cents	idiom
+twenty two cents	22 cents	cents alone stay a word

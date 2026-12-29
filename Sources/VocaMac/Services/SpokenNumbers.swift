@@ -26,11 +26,15 @@ import Foundation
 ///   paired with it ("one or two"). "no one", "one of them" and "one day I'll
 ///   get to it" are ruined by a converter that cannot tell a quantity from a
 ///   pronoun.
-/// * Idioms keep their words: "high five", "cloud nine", "forty winks".
+/// * Idioms and names keep their words: "high five", "cloud nine", "three
+///   JS", "two-factor", and a number the engine capitalised as part of a name
+///   ("Three Blue One Brown").
+/// * A dictation that is nothing but a number is a figure: "one." is "1.".
 /// * Shapes that are only numbers in context need that context. Digit strings
 ///   ("nine eight seven…") convert after a cue such as "number is" or "code";
 ///   years ("nineteen ninety nine") after "in", "since" or "year"; spoken
-///   times ("seven thirty") before "am" or "pm".
+///   times ("seven thirty") before "am" or "pm", or after "at" where the
+///   clause ends.
 ///
 /// With `symbols`, the stage also writes what digits usually travel with:
 /// "50%", "$5.50", "-5", "21st" and "June 22". Off, those words stay words.
@@ -68,6 +72,12 @@ enum SpokenNumbers {
         "litre", "litres", "liter", "liters", "ml",
         "degree", "degrees", "star", "stars",
         "kb", "mb", "gb", "tb", "mph", "kmph",
+        "kilobyte", "kilobytes", "megabyte", "megabytes", "gigabyte", "gigabytes", "terabyte", "terabytes",
+        "hz", "khz", "mhz", "ghz", "hertz", "kilohertz", "megahertz", "gigahertz",
+        "kbps", "mbps", "gbps", "fps", "px", "pixel", "pixels", "inch", "inches", "feet",
+        "cm", "mm", "centimeter", "centimeters", "centimetre", "centimetres",
+        "millimeter", "millimeters", "millimetre", "millimetres", "lb", "lbs", "oz", "ounce", "ounces",
+        "watt", "watts", "volt", "volts", "mah", "yen", "pence",
     ]
 
     /// Words that turn the number before them into an ordinal: "the twenty
@@ -103,6 +113,7 @@ enum SpokenNumbers {
     ///     larger number ("between five and 12" reads as "between 5 and 12").
     static func digits(in text: String, symbols: Bool = false, smallNumbersAsWords: Bool = false) -> String {
         guard !text.isEmpty, let words = Words(text), !words.isEmpty else { return text }
+        if let whole = wholeNumber(words) { return whole }
         let protected = idiomWords(in: words)
 
         var result = ""
@@ -137,6 +148,28 @@ enum SpokenNumbers {
         return result
     }
 
+    /// `words` as a figure when they are one number and nothing else: someone
+    /// who says just "one" or "ten" is filling in a number, not writing prose.
+    private static func wholeNumber(_ words: Words) -> String? {
+        var tokens: [Token] = []
+        for index in 0..<words.count {
+            guard let token = words.token(index, isDecimal: tokens.contains(.point)),
+                  index == 0 || words.isJoiner(after: index - 1) else { return nil }
+            tokens.append(token)
+        }
+        guard tokens.last?.isConnector == false, let phrase = parse(tokens),
+              let first = words.ranges.first, let last = words.ranges.last else { return nil }
+        let before = words.text.substring(to: first.location), after = words.text.substring(from: last.upperBound)
+        guard isOnlyPunctuation(before + after) else { return nil }
+        return before + phrase.formatted + after
+    }
+
+    /// Nothing but spaces and punctuation: no letters or figures, and no
+    /// placeholder standing for a snippet or an emoji.
+    static func isOnlyPunctuation(_ text: String) -> Bool {
+        text.allSatisfy { $0.isWhitespace || $0.isPunctuation }
+    }
+
     /// Words `first...last` and what to write for them. A nil replacement
     /// leaves the words as spoken and moves past them.
     private struct Match {
@@ -152,7 +185,7 @@ enum SpokenNumbers {
     private static func number(
         at index: Int, in words: Words, protected: Set<Int>, symbols: Bool, smallNumbersAsWords: Bool = false
     ) -> Match? {
-        guard !protected.contains(index) else { return nil }
+        guard !protected.contains(index), !isPartOfAName(index, in: words) else { return nil }
         // "oh seven" is "oh, seven" as often as it is 07; "four oh four" is
         // taken as a digit string before this.
         if index > 0, zeroWords.contains(words.lower[index - 1]), words.isJoiner(after: index - 1) {
@@ -214,7 +247,10 @@ enum SpokenNumbers {
             return nil
         }
         guard tokens.count > (opensWithPoint ? 2 : 0), var phrase = parse(tokens) else {
-            return Match(first: index, last: last, replacement: nil)
+            // "two five hundred twelve GB drives" is a count, then a size: the
+            // count stays a word and the size is read on its own.
+            let isCount = countsASize(tokens, endingAt: last, in: words)
+            return Match(first: index, last: isCount ? index : last, replacement: nil)
         }
 
         let skip = Match(first: index, last: last, replacement: nil)
@@ -227,6 +263,8 @@ enum SpokenNumbers {
         if spaceAfter, let nextWord, fractionNouns.contains(nextWord) || pluralScales.contains(nextWord) {
             return skip
         }
+
+        if staysAWord(tokens, phrase, first: index, last: last, in: words) { return skip }
 
         // "twenty first" and "twenty-first" are one ordinal, not a number with
         // a word after it.
@@ -287,6 +325,18 @@ enum SpokenNumbers {
     /// Only a plain space keeps a unit attached: "one, pm" is not a time.
     private static func isQuantity(one index: Int, in words: Words) -> Bool {
         let last = index
+        // "step one" follows "step two", which is a figure. Not "the release
+        // one of us made".
+        if index > 0, words.gap(after: index - 1) == " ", words.lower[index - 1] != "number",
+           numberingWords.contains(words.lower[index - 1]),
+           last + 1 >= words.count || words.gap(after: last) != " " || !oneFollowers.contains(words.lower[last + 1]) {
+            return true
+        }
+        // "one, two, three", but not "this one, two of those".
+        if index == 0 || words.gap(after: index - 1) != " " || !oneLeaders.contains(words.lower[index - 1]),
+           last + 1 < words.count, words.gap(after: last) == ", ", isPartner(words.lower[last + 1]) {
+            return true
+        }
         if last + 1 < words.count, words.gap(after: last) == " ",
            quantifyingUnits.contains(words.lower[last + 1]) {
             return true
@@ -302,6 +352,17 @@ enum SpokenNumbers {
         return false
     }
 
+    /// Words after "one" that make it a pronoun or an idiom.
+    private static let oneFollowers: Set<String> = [
+        "of", "more", "another", "by", "day", "who", "that", "thing", "person", "time", "has", "can",
+    ]
+
+    /// Words before "one" that make it a pronoun: "this one, two of those".
+    private static let oneLeaders: Set<String> = [
+        "this", "that", "the", "which", "each", "every", "any", "no", "another", "first", "last",
+        "next", "other", "new", "old", "good", "some", "only", "same", "right", "wrong",
+    ]
+
     /// Whether a number from one to nine is a figure even in prose: a unit
     /// follows it ("5 pm", "3 km"), a symbol will be written for it ("5%",
     /// "$5", "-5"), a numbering word comes before it ("version 2", "step
@@ -315,28 +376,175 @@ enum SpokenNumbers {
         if first > 0, words.gap(after: first - 1) == " ", numberingWords.contains(words.lower[first - 1]) {
             return true
         }
-        let isLarge = { (word: String) in teens[word] != nil || tens[word] != nil }
-        if last + 2 < words.count, words.gap(after: last) == " ", words.gap(after: last + 1) == " ",
-           pairingWords.contains(words.lower[last + 1]), isLarge(words.lower[last + 2]) {
+        // One series is written one way: "5, 10 and 15", never "five, 10".
+        // "question 1, 2 and 3" too: the numbering word covers them all.
+        let series = series(around: first, last, in: words)
+        return series.hasLarge || (series.exists && series.start > 0 && words.gap(after: series.start - 1) == " "
+            && numberingWords.contains(words.lower[series.start - 1]))
+    }
+
+    /// The numbers listed or paired with the one at `first...last`: "five,
+    /// ten, and fifteen", "five to twelve". `hasLarge` when one is 10 or more.
+    private static func series(around first: Int, _ last: Int, in words: Words) -> Series {
+        var exists = false, hasLarge = false
+        func note(_ token: Token) {
+            exists = true
+            if case .unit = token { return }
+            hasLarge = true
+        }
+        var end = last
+        while end + 1 < words.count {
+            var next = end + 1
+            let gap = words.gap(after: end)
+            guard gap == " " || gap == ", " else { break }
+            let hasPair = pairingWords.contains(words.lower[next])
+            guard hasPair || gap == ", " else { break }
+            if hasPair {
+                guard next + 1 < words.count, words.gap(after: next) == " " else { break }
+                next += 1
+            }
+            guard let token = words.token(next), token.opensANumber else { break }
+            note(token)
+            end = next
+            while end + 1 < words.count, words.isJoiner(after: end), let more = words.token(end + 1), !more.isConnector {
+                note(more)
+                end += 1
+            }
+        }
+        var start = first
+        while start > 0 {
+            var previous = start - 1
+            if pairingWords.contains(words.lower[previous]), words.gap(after: previous) == " " {
+                guard previous > 0, [" ", ", "].contains(words.gap(after: previous - 1)) else { break }
+                previous -= 1
+            } else if words.gap(after: previous) != ", " {
+                break
+            }
+            guard let token = words.token(previous), !token.isConnector else { break }
+            note(token)
+            start = previous
+            while start > 0, words.isJoiner(after: start - 1), let more = words.token(start - 1), !more.isConnector {
+                note(more)
+                start -= 1
+            }
+        }
+        return Series(exists: exists, hasLarge: hasLarge, start: start)
+    }
+
+    private struct Series {
+        let exists: Bool
+        let hasLarge: Bool
+        /// Its first word.
+        let start: Int
+    }
+
+    // MARK: - Numbers that stay words
+
+    /// Numbers that belong to the word after them rather than counting it.
+    private static func staysAWord(
+        _ tokens: [Token], _ phrase: Phrase, first: Int, last: Int, in words: Words
+    ) -> Bool {
+        guard phrase.decimals.isEmpty, phrase.scaleWord == nil else { return false }
+        // "two 512 GB drives": the count before a size.
+        if phrase.value < 10, words.isBeforeAFigure(last) { return true }
+        guard last + 1 < words.count else { return false }
+        let next = words.lower[last + 1], gap = words.gap(after: last)
+        // "zero idea", "zero bloatware": "no" with emphasis. "zero results"
+        // is a count.
+        if tokens == [.unit(0)], gap == " ", !next.hasSuffix("s") || next.hasSuffix("ss"), !quantifyingUnits.contains(next), !zeroFollowers.contains(next),
+           !series(around: first, last, in: words).exists,
+           first == 0 || !numberingWords.contains(words.lower[first - 1]) {
             return true
         }
-        if first >= 2, words.gap(after: first - 1) == " ", words.gap(after: first - 2) == " ",
-           pairingWords.contains(words.lower[first - 1]), isLarge(words.lower[first - 2]) {
+        // "two-factor", "three-way", but "5-minute" and "3-day".
+        if phrase.value < 10, gap == "-" || gap == "‑", words.token(last + 1) == nil,
+           !quantifyingUnits.contains(next), !countNouns.contains(next),
+           !ordinalWords.contains(next), next != "second" {
             return true
         }
         return false
     }
 
+    /// Words after a "zero" that is a value: "from zero to ten", "it's zero in
+    /// both".
+    private static let zeroFollowers: Set<String> = [
+        "to", "and", "or", "is", "was", "in", "at", "for", "on", "as", "if", "when", "because", "but",
+        "so", "then", "from", "by", "than", "with", "i", "we", "you", "it", "not",
+    ]
+
+    /// A count of one to nine right before a size: "two five hundred twelve
+    /// GB drives", "two twenty minute calls". Not "five ten minutes", which
+    /// is a guess at how long.
+    private static func countsASize(_ tokens: [Token], endingAt last: Int, in words: Words) -> Bool {
+        guard case let .unit(count) = tokens.first, count > 0, tokens.count > 1,
+              parse(Array(tokens.dropFirst())) != nil, isFollowedByQuantifyingUnit(last, in: words)
+        else { return false }
+        if tokens.dropFirst().contains(where: { $0 == .hundred || isScale($0) }) { return true }
+        if case .unit = tokens[1] { return false }
+        return singularUnits.contains(words.lower[last + 1])
+    }
+
+    /// Units that describe the noun after them when singular: "a twenty minute
+    /// call".
+    private static let singularUnits: Set<String> = [
+        "minute", "hour", "second", "dollar", "euro", "rupee", "inch", "pixel", "watt",
+        "kb", "mb", "gb", "tb", "gigabyte", "terabyte", "megabyte",
+    ]
+
+    /// Whether the number word at `index` is part of a name: "three JS",
+    /// "Three.js", "Three Blue One Brown".
+    private static func isPartOfAName(_ index: Int, in words: Words) -> Bool {
+        let hasNext = index + 1 < words.count, hasPrevious = index > 0
+        if hasNext, words.lower[index] == "three", words.lower[index + 1] == "js",
+           [" ", ".", "-"].contains(words.gap(after: index)) {
+            let following = index + 2 < words.count && words.gap(after: index + 1) == " " ? words.lower[index + 2] : ""
+            return !countsFiles(following)
+        }
+        // Part of a file, path or address: "three.py", "docs/five".
+        if hasNext, words.token(index + 1) == nil, "./_@".contains(words.gap(after: index)),
+           words.original(index + 1).first?.isLowercase == true {
+            return true
+        }
+        if hasPrevious, words.token(index - 1) == nil, "./_@".contains(words.gap(after: index - 1)),
+           words.original(index).first?.isLowercase == true {
+            return true
+        }
+        // An engine capitalises a number inside a sentence only in a name,
+        // where a neighbour is capitalised too.
+        guard hasPrevious, words.gap(after: index - 1) == " ", words.isCapitalised(index) else { return false }
+        let previous = words.lower[index - 1]
+        if words.token(index - 1) != nil || numberingWords.contains(previous) || months.contains(previous)
+            || digitCues.contains(previous) || isFollowedByQuantifyingUnit(index, in: words) {
+            return false
+        }
+        let follows = previous != "i" && index > 1 && words.gap(after: index - 2) == " " && words.isCapitalised(index - 1)
+        let precedes = hasNext && words.gap(after: index) == " " && words.token(index + 1) == nil
+            && words.lower[index + 1] != "i" && words.isCapitalised(index + 1)
+        return follows || precedes
+    }
+
+    /// Whether the word after "three JS" is what there are three of: "three JS
+    /// files", unlike "three JS is" or "three JS developers".
+    static func countsFiles(_ word: String) -> Bool {
+        [
+            "files", "scripts", "bugs", "errors", "modules", "functions", "tests", "snippets", "bundles",
+            "packages", "libraries", "frameworks", "classes",
+        ].contains(word)
+    }
+
     /// Words that number the thing after them: "version two" is "version 2".
-    private static let numberingWords: Set<String> = [
+    static let numberingWords: Set<String> = [
         "version", "number", "page", "pages", "chapter", "step", "steps", "room", "gate", "floor",
         "level", "section", "part", "line", "channel", "size", "grade", "round", "phase", "season",
         "episode", "volume", "seat", "platform", "exit", "route", "verse", "figure", "tier", "stage",
         "option", "item", "issue", "ticket", "build", "release", "iphone", "ios", "macos",
+        "slide", "row", "column", "lesson", "module", "appendix", "exercise", "question", "example", "task",
+        "python", "windows", "android", "ubuntu", "fedora", "debian", "xcode", "swift", "php",
+        "gpt", "gemini", "llama", "qwen", "gemma", "opus", "sonnet", "haiku", "playstation",
     ]
 
     /// Words that join two numbers into a pair or a range.
-    private static let pairingWords: Set<String> = ["or", "to", "and"]
+    static let pairingWords: Set<String> = ["or", "to", "and"]
 
     /// A number word that can pair with a lone "one". Another "one" cannot:
     /// "one to one" and "one or the other" stay words.
@@ -469,11 +677,13 @@ enum SpokenNumbers {
         else { return nil }
         let unit = last + 1
         let plain = (symbol: symbol, last: unit, cents: String?.none)
-        // "and fifty cents", "and five cents", "and twenty-five cents".
-        var index = unit + 2
-        guard index < words.count, words.gap(after: unit) == " ", words.lower[unit + 1] == "and",
-              words.gap(after: unit + 1) == " "
-        else { return plain }
+        // "and fifty cents", "fifty cents", "and twenty-five cents".
+        guard unit + 1 < words.count, words.gap(after: unit) == " " else { return plain }
+        var index = unit + 1
+        if words.lower[index] == "and" {
+            guard index + 1 < words.count, words.gap(after: index) == " " else { return plain }
+            index += 1
+        }
         var cents: Int
         switch words.token(index) {
         case let .unit(value) where value > 0: cents = value
@@ -522,14 +732,16 @@ enum SpokenNumbers {
 
     private static let currencySymbols: [String: String] = [
         "dollar": "$", "dollars": "$", "euro": "€", "euros": "€", "rupee": "₹", "rupees": "₹",
+        "yen": "¥",
     ]
 
     // MARK: - Times, digit strings and years
 
     /// "seven thirty pm" → "7:30 pm", "twelve oh five am" → "12:05 am".
     ///
-    /// Only before "am" or "pm". Without one, "seven thirty" is as likely to be
-    /// two numbers, a score, or a price as it is a time, and stays words.
+    /// Before "am" or "pm", or after "at" where nothing it could be counting
+    /// follows ("at seven thirty tomorrow"). Elsewhere "seven thirty" is as
+    /// likely to be two numbers, a score or a price, and stays words.
     private static func time(at index: Int, in words: Words, protected: Set<Int>) -> Match? {
         guard !protected.contains(index), index + 1 < words.count, words.gap(after: index) == " " else { return nil }
         let hour: Int
@@ -562,12 +774,37 @@ enum SpokenNumbers {
     }
 
     private static func timeMatch(_ first: Int, _ last: Int, _ hour: Int, _ minutes: Int, in words: Words) -> Match? {
+        let match = Match(first: first, last: last, replacement: String(format: "%d:%02d", hour, minutes))
+        if isClockTime(first, last, minutes: minutes, in: words) { return match }
         guard let meridiem, last + 1 < words.count else { return nil }
         let rest = words.text.substring(from: words.ranges[last].upperBound)
         guard meridiem.firstMatch(in: rest, range: NSRange(location: 0, length: (rest as NSString).length)) != nil
         else { return nil }
-        return Match(first: first, last: last, replacement: String(format: "%d:%02d", hour, minutes))
+        return match
     }
+
+    /// "meet me at seven thirty", "until five fifteen tomorrow". Not "sell it
+    /// at two fifty", nor "at five fifteen people left".
+    private static func isClockTime(_ first: Int, _ last: Int, minutes: Int, in words: Words) -> Bool {
+        guard minutes % 5 == 0, first > 0, words.gap(after: first - 1) == " ",
+              timeCues.contains(words.lower[first - 1]),
+              !words.lower[max(0, first - 5)..<first].contains(where: priceWords.contains)
+        else { return false }
+        guard last + 1 < words.count else { return true }
+        let gap = words.gap(after: last)
+        if gap != " " { return gap.first.map { ".,!?;)\n".contains($0) } ?? false }
+        return timeFollowers.contains(words.lower[last + 1])
+    }
+
+    private static let timeCues: Set<String> = ["at", "until", "till"]
+    private static let priceWords: Set<String> = [
+        "sell", "sells", "sold", "selling", "buy", "bought", "price", "priced", "cost", "costs", "valued", "trading",
+    ]
+    private static let timeFollowers: Set<String> = [
+        "tomorrow", "today", "tonight", "sharp", "on", "in", "and", "or", "to", "for", "every", "this", "next",
+        "so", "if", "but", "because", "then", "with", "instead", "please", "monday", "tuesday", "wednesday",
+        "thursday", "friday", "saturday", "sunday",
+    ]
 
     /// " am", " pm", " a.m.", " P.M." right after the minutes.
     private static let meridiem = try? NSRegularExpression(pattern: "^ (?:[AaPp]\\.?[Mm]\\.?)(?![A-Za-z])")
@@ -575,9 +812,10 @@ enum SpokenNumbers {
     /// A string of single digits, written as one: "my number is nine eight
     /// seven…" → "my number is 987…", "room four oh four" → "room 404".
     ///
-    /// Three digits or more, and either a cue word just before it ("number",
-    /// "code", "PIN") or an "oh" inside it, which only a digit string has.
-    /// "one two three four" on its own is a count, and stays words.
+    /// Three digits or more, and a cue word just before it ("number", "code",
+    /// "PIN"), an "oh" inside it, which only a digit string has, or an order
+    /// nobody counts in ("five eight five double zero"). "one two three four"
+    /// on its own is a count, and stays words.
     private static func digitString(at index: Int, in words: Words) -> Match? {
         var digits = ""
         var last = index - 1
@@ -610,8 +848,16 @@ enum SpokenNumbers {
         // An "oh" that ends the string is "four five oh" said to someone, not
         // a digit.
         if zeroWords.contains(words.lower[last]), !hasCue(before: index, in: words) { return nil }
-        guard hasCue(before: index, in: words) || (hasInnerZero && !hasRepeat) else { return nil }
+        guard hasCue(before: index, in: words) || (hasInnerZero && !hasRepeat) || isCode(digits) else { return nil }
         return Match(first: index, last: last, replacement: digits)
+    }
+
+    /// Four digits or more that aren't counting ("one two three four", "two
+    /// four six eight") or a microphone check ("one two one two").
+    private static func isCode(_ digits: String) -> Bool {
+        let values = digits.compactMap(\.wholeNumberValue)
+        guard values.count >= 4, values.contains(where: { $0 == 0 || $0 > 3 }) else { return false }
+        return Set(zip(values.dropFirst(), values).map { $0 - $1 }).count > 1
     }
 
     /// Words that read as the digit 0 inside a number: "four oh four", "three
@@ -651,8 +897,8 @@ enum SpokenNumbers {
     /// A year said as two pairs: "in nineteen ninety nine" → "in 1999",
     /// "since twenty twenty" → "since 2020", "nineteen oh five" → "1905".
     ///
-    /// Needs "in", "since", "year" or "circa" in front, or an "oh" in the
-    /// middle. "nineteen eighty four" on its own is a title as often as a
+    /// Needs "in", "since", "year" or "circa" in front, a date ("June twenty
+    /// twenty six"), or an "oh" in the middle. "nineteen eighty four" on its own is a title as often as a
     /// year, and "twenty twenty five" is a score.
     private static func year(at index: Int, in words: Words, protected: Set<Int>) -> Match? {
         guard !protected.contains(index), index + 1 < words.count, words.gap(after: index) == " " else { return nil }
@@ -682,7 +928,8 @@ enum SpokenNumbers {
             saidOh = true
             last += 1
         }
-        let cued = index > 0 && words.gap(after: index - 1) == " " && yearCues.contains(words.lower[index - 1])
+        let cued = index > 0 && words.gap(after: index - 1) == " "
+            && (yearCues.contains(words.lower[index - 1]) || (rest >= 10 && endsADate(index - 1, in: words)))
         guard cued || saidOh else { return nil }
         // "in fifteen twenty minutes" is two numbers.
         if last + 1 < words.count, words.gap(after: last) == " ",
@@ -690,6 +937,16 @@ enum SpokenNumbers {
             return nil
         }
         return Match(first: index, last: last, replacement: String(century * 100 + rest))
+    }
+
+    /// Whether the words up to `index` are a month, or a month and a day:
+    /// "June", "June fifth", "June twenty second".
+    private static func endsADate(_ index: Int, in words: Words) -> Bool {
+        if isMonth(words.original(index)) { return true }
+        guard ordinalValues[words.lower[index]] != nil, index > 0, words.isJoiner(after: index - 1) else { return false }
+        if isMonth(words.original(index - 1)) { return true }
+        guard case .tens = words.token(index - 1), index > 1, words.gap(after: index - 2) == " " else { return false }
+        return isMonth(words.original(index - 2))
     }
 
     private static let yearCues: Set<String> = ["in", "since", "year", "circa"]
@@ -712,6 +969,10 @@ enum SpokenNumbers {
     private static let fixedPhrases: [([String], String)] = [
         (["twenty", "four", "seven"], "24/7"),
         (["twenty", "four", "by", "seven"], "24/7"),
+        (["fifty", "fifty"], "50/50"),
+        (["mp", "three"], "MP3"), (["mp", "four"], "MP4"),
+        (["two", "d"], "2D"), (["three", "d"], "3D"), (["four", "k"], "4K"), (["eight", "k"], "8K"),
+        (["four", "g"], "4G"), (["five", "g"], "5G"),
     ]
 
     // MARK: - Idioms
@@ -721,7 +982,10 @@ enum SpokenNumbers {
     private static func idiomWords(in words: Words) -> Set<Int> {
         var protected: Set<Int> = []
         for index in 0..<words.count {
-            for idiom in idioms where words.matches(idiom, at: index) {
+            // "twenty two factor" is 22, whatever "two factor" is.
+            let endsANumber = index > 0 && words.isJoiner(after: index - 1)
+                && words.token(index) != nil && words.token(index - 1)?.isConnector == false
+            for idiom in idioms where !endsANumber && words.matches(idiom, at: index) {
                 protected.formUnion(index..<(index + idiom.count))
             }
             // "double seven" outside a digit string.
@@ -740,6 +1004,9 @@ enum SpokenNumbers {
         ["three", "musketeers"], ["seven", "seas"], ["four", "by", "four"],
         ["nine", "lives"], ["hang", "ten"], ["magnificent", "seven"], ["famous", "five"],
         ["deep", "six"], ["six", "feet", "under"], ["seven", "deadly", "sins"],
+        ["two", "factor"], ["my", "two", "cents"], ["your", "two", "cents"], ["two", "birds"], ["three", "dimensional"], ["two", "dimensional"],
+        ["three", "blue"], ["five", "guys"], ["six", "flags"], ["four", "seasons"], ["fantastic", "four"],
+        ["final", "four"], ["big", "five"], ["six", "pack"], ["eight", "ball"],
     ]
 
     // MARK: - Context
@@ -829,122 +1096,6 @@ enum SpokenNumbers {
         return words.token(position + 1) == .hundred
     }
 
-    // MARK: - Figures an engine wrote
-
-    /// Words for one to nine where an engine wrote figures, in newspaper
-    /// style (`NumberWriting.automatic` in prose): Parakeet Unified writes
-    /// "2 ideas" where Whisper writes "two ideas", and the setting asks for
-    /// the second. English only.
-    ///
-    /// Deliberately narrow, since a wrong word is worse than a kept figure:
-    /// only a lone digit in running text, and only where a spoken number
-    /// would also have stayed a word, so "5 pm", "version 2" and "between 5
-    /// and 12" keep their figures. Never part of a decimal, time, date,
-    /// range, code or amount ("2.5", "3:30", "1/2", "$5", "v2", "50%"), a
-    /// list number ("1. Buy milk"), or after a capitalised word, month or
-    /// weekday ("Python 3", "May 5"), wherever it stands in the sentence.
-    static func words(forFiguresIn text: String) -> String {
-        guard let figurePattern, text.contains(where: \.isNumber) else { return text }
-        let ns = text as NSString
-        var result = text
-        // Back to front, so earlier ranges stay valid.
-        for match in figurePattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).reversed() {
-            let figure = ns.substring(with: match.range)
-            guard let value = Int(figure),
-                  let spelled = spelledOut(value) else { continue }
-            let before = ns.substring(to: match.range.location)
-            let after = ns.substring(from: match.range.upperBound)
-            let previous = lastWord(in: before), next = firstWord(in: after)
-            // A name or a date: "Python 3", "Windows 8", "May 5", also at
-            // the start of a sentence, where a capital proves nothing either
-            // way and a kept figure is the safe side.
-            if let previous, previous.joinedBySpace,
-               previous.isCapitalised || calendarWords.contains(previous.word.lowercased()) { continue }
-            if let next, next.joinedBySpace, quantifyingUnits.contains(next.word.lowercased()) { continue }
-            if let previous, previous.joinedBySpace, numberingWords.contains(previous.word.lowercased()) { continue }
-            if pairsWithLargeNumber(before: before, after: after) { continue }
-            // "2 ideas" at the start of a sentence becomes "Two ideas", but
-            // "1. Buy milk" and "2) Call Sam" are list numbers.
-            let atSentenceStart = previous.map { $0.word.isEmpty && $0.startsSentence } ?? true
-            if atSentenceStart, after.first == "." || after.first == ")" { continue }
-            let replacement = atSentenceStart ? spelled.prefix(1).uppercased() + spelled.dropFirst() : spelled
-            if let range = Range(match.range, in: result) { result.replaceSubrange(range, with: replacement) }
-        }
-        return result
-    }
-
-    /// A digit from 1 to 9 not touching letters, other digits, or the marks
-    /// that make a figure part of something else (a decimal point, a time's
-    /// colon, a slash, a currency or percent sign, a hyphenated code).
-    private static let figurePattern = try? NSRegularExpression(
-        pattern: #"(?<![\p{L}\p{N}.,:/$€£¥#+\-–_@'’°%])[1-9](?![\p{L}\p{N}%°$€£¥:/_@'’+\-–]|[.,]\p{N})"#
-    )
-
-    /// Months and weekdays, which a figure after them dates ("may 5").
-    private static let calendarWords: Set<String> = [
-        "january", "february", "march", "april", "may", "june", "july", "august", "september",
-        "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep",
-        "sept", "oct", "nov", "dec", "monday", "tuesday", "wednesday", "thursday", "friday",
-        "saturday", "sunday",
-    ]
-
-    /// "two", for 1–9.
-    private static func spelledOut(_ value: Int) -> String? {
-        units.first { $0.value == value }?.key
-    }
-
-    private struct Neighbour {
-        let word: String
-        /// Only a single space separates it from the figure.
-        let joinedBySpace: Bool
-        var isCapitalised: Bool { word.first?.isUppercase == true }
-        /// Nothing but sentence punctuation, or the start of the text, before
-        /// it. With no word (`word` empty), whether the figure starts one.
-        let startsSentence: Bool
-    }
-
-    /// The word right before the figure, with what sits between them.
-    private static func lastWord(in before: String) -> Neighbour? {
-        let trimmed = before.reversed().drop { $0 == " " }
-        let gap = before.count - trimmed.count
-        let word = String(trimmed.prefix { $0.isLetter || $0 == "'" || $0 == "’" }.reversed())
-        let rest = trimmed.dropFirst(word.count).drop { $0 == " " }
-        // No word right before: a sentence break, or the start of the text.
-        guard !word.isEmpty, gap == 1 else {
-            let start = trimmed.first.map { ".!?\n".contains($0) } ?? true
-            return Neighbour(word: "", joinedBySpace: false, startsSentence: start)
-        }
-        let startsSentence = rest.first.map { ".!?\n".contains($0) } ?? true
-        return Neighbour(word: word, joinedBySpace: true, startsSentence: startsSentence)
-    }
-
-    /// The word right after the figure.
-    private static func firstWord(in after: String) -> Neighbour? {
-        guard after.first == " " else { return nil }
-        let word = String(after.dropFirst().prefix { $0.isLetter || $0 == "'" || $0 == "’" })
-        guard !word.isEmpty else { return nil }
-        return Neighbour(word: word, joinedBySpace: true, startsSentence: false)
-    }
-
-    /// "between 5 and 12", "12 or 5": a small number paired with a large one
-    /// reads as figures.
-    private static func pairsWithLargeNumber(before: String, after: String) -> Bool {
-        let isLarge = { (word: Substring) in
-            (Int(word).map { $0 >= 10 } ?? false) || teens[word.lowercased()] != nil || tens[word.lowercased()] != nil
-        }
-        let following = after.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: false)
-        if following.count >= 3, following[0].isEmpty, pairingWords.contains(following[1].lowercased()),
-           isLarge(following[2].prefix { $0.isLetter || $0.isNumber }) {
-            return true
-        }
-        let preceding = before.split(separator: " ", omittingEmptySubsequences: false).reversed().map { $0 }
-        if preceding.count >= 3, preceding[0].isEmpty, pairingWords.contains(preceding[1].lowercased()),
-           isLarge(preceding[2].drop { !($0.isLetter || $0.isNumber) }) {
-            return true
-        }
-        return false
-    }
-
     // MARK: - Words
 
     /// The words of a transcript, lower-cased once, with the text between them.
@@ -964,6 +1115,18 @@ enum SpokenNumbers {
         var isEmpty: Bool { ranges.isEmpty }
 
         func original(_ index: Int) -> String { text.substring(with: ranges[index]) }
+
+        /// "Three", but not "THREE", which is how a whole text may be written.
+        func isCapitalised(_ index: Int) -> Bool {
+            let word = original(index)
+            return word.first?.isUppercase == true && (word.count == 1 || word != word.uppercased() || word.count == 2)
+        }
+
+        /// Whether a figure follows word `index`, past one space.
+        func isBeforeAFigure(_ index: Int) -> Bool {
+            let after = text.substring(from: ranges[index].upperBound).prefix(2)
+            return after.first == " " && after.last?.isNumber == true
+        }
 
         /// The text between word `index` and the next one.
         func gap(after index: Int) -> String {
@@ -1055,6 +1218,8 @@ enum SpokenNumbers {
         /// "million" in "2.5 million": a round number past a million keeps
         /// its scale word, as people write it.
         var scaleWord: String?
+        /// Said in lakh or crore, so grouped that way: "1,20,000".
+        var isIndian = false
 
         var formatted: String {
             let whole = scaleWord == nil && value >= groupingThreshold ? grouped(value) : String(value)
@@ -1066,7 +1231,9 @@ enum SpokenNumbers {
             let digits = Array(String(value))
             var result = ""
             for (index, digit) in digits.enumerated() {
-                if index > 0, (digits.count - index) % 3 == 0 { result.append(",") }
+                let left = digits.count - index
+                let isBreak = isIndian ? left == 3 || (left > 3 && left % 2 == 1) : left % 3 == 0
+                if index > 0, isBreak { result.append(",") }
                 result.append(digit)
             }
             return result
@@ -1077,16 +1244,16 @@ enum SpokenNumbers {
         pattern: "[A-Za-z]+(?:['’][A-Za-z]+)*"
     )
 
-    private static let units: [String: Int] = [
+    static let units: [String: Int] = [
         "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4,
         "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
     ]
-    private static let teens: [String: Int] = [
+    static let teens: [String: Int] = [
         "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14,
         "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18,
         "nineteen": 19,
     ]
-    private static let tens: [String: Int] = [
+    static let tens: [String: Int] = [
         // "fourty" is a common misspelling, and a speech model that emits it is
         // still saying forty.
         "twenty": 20, "thirty": 30, "forty": 40, "fourty": 40, "fifty": 50,
@@ -1094,10 +1261,11 @@ enum SpokenNumbers {
     ]
     private static let scales: [String: Int] = [
         "thousand": 1_000, "million": 1_000_000, "billion": 1_000_000_000,
-        "trillion": 1_000_000_000_000,
+        "trillion": 1_000_000_000_000, "lakh": 100_000, "crore": 10_000_000,
     ]
     private static let scaleNames: [Int: String] = [
         1_000_000: "million", 1_000_000_000: "billion", 1_000_000_000_000: "trillion",
+        100_000: "lakh", 10_000_000: "crore",
     ]
 
     private static func word(for key: String) -> Token? {
@@ -1161,7 +1329,8 @@ enum SpokenNumbers {
         if isDecimal, decimals.isEmpty { return nil }
         let value = total + group
         guard value <= maximum else { return nil }
-        return Phrase(value: value, decimals: decimals)
+        let isIndian = tokens.contains(.scale(100_000)) || tokens.contains(.scale(10_000_000))
+        return Phrase(value: value, decimals: decimals, isIndian: isIndian)
     }
 
     /// The whole grammar, as the one question that matters at each word: can
@@ -1172,7 +1341,7 @@ enum SpokenNumbers {
         if isDecimal {
             switch token {
             case .unit: return true
-            case let .scale(value): return value >= 1_000_000 && previous != .point
+            case let .scale(value): return scaleNames[value] != nil && previous != .point
             default: return false
             }
         }

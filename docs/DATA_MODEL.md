@@ -518,7 +518,8 @@ style: `vocamac.spokenEmoji` ("crying emoji" → 😭), `vocamac.numbersAsDigits
 ("twenty three" → 23), and `vocamac.numberSymbols`, which only applies with
 digits on ("fifty percent" → 50%, "five dollars and fifty cents" → $5.50,
 "minus five" → -5, "the twenty first" → the 21st, "June twenty second" → June
-22). `SpokenEmoji` and `SpokenNumbers` are ports of the VocaPhone
+22). `vocamac.numbersSpelledOut` counts only when `numbersAsDigits` is stored as
+off, and is the Words choice in Settings. `SpokenEmoji` and `SpokenNumbers` are ports of the VocaPhone
 implementations. The phrase table `Resources/Emoji/suggestions.tsv` is copied
 verbatim from VocaPhone's `assets/keyboard/emoji/suggestions.tsv`, which
 VocaPhone generates from Unicode emoji names and CLDR annotations (Unicode
@@ -543,22 +544,42 @@ skin tone emoji" applies the skin tone to glyphs that take one.
 
 Numbers: a run converts only when it reads as one number, and numbers from
 10,000 up are grouped ("12,500"); a round million or more keeps its scale word
-("2.5 million"). A lone "one" stays a word unless a unit follows it or another
-number is paired with it ("one or two" → "1 or 2"). Idioms keep their words
-("high five", "cloud nine", "one sec"). Three shapes need context: digit
-strings convert after a cue ("my number is", "code", "room") or with an inner
-"oh" ("four oh four" → 404); years after "in", "since" or "year" ("in nineteen
-ninety nine" → 1999); times before am or pm ("seven thirty pm" → 7:30 pm).
+("2.5 million"), as do lakh and crore ("50 lakh", "1,20,000"). A dictation that
+is only a number is a figure ("one" → 1). Otherwise a lone "one" stays a word
+unless a unit follows it, a numbering word comes before it ("step one" → step
+1), or another number is paired or listed with it ("one or two" → "1 or 2").
+"zero" before a singular noun means "no" and stays ("zero idea"). A small number
+joined to the next word stays ("two-factor"), as do idioms ("high five", "cloud
+nine") and names: "three JS", "three.py", and a number an engine capitalised
+next to another capital ("Three Blue One Brown").
+
+Four shapes need context: digit strings convert after a cue ("my number is",
+"code", "room"), with an inner "oh" ("four oh four" → 404), or in an order
+nobody counts in ("five eight five double zero" → 58500); years after "in",
+"since", "year" or a date ("in nineteen ninety nine" → 1999, "June twenty twenty
+six" → June 2026); times before am or pm, or after "at" where the clause ends
+("at seven thirty tomorrow" → at 7:30 tomorrow, but not "sell it at two fifty").
+"two five hundred twelve GB drives" is a count and a size: "two 512 GB drives".
 "two and a half" is 2.5; "three quarters" stays words.
 
-In newspaper style (Automatic numbers in prose), a figure an engine wrote
-itself gets the same treatment as a spoken one: Parakeet Unified's "2 ideas"
-becomes "two ideas", as Whisper's "two ideas" stays. Only a lone 1–9 in
-English running text: never one with a unit or a numbering word ("5 pm",
-"version 2"), paired with a larger number ("between 5 and 12"), inside a
-decimal, time, range, amount or code ("2.5", "3:30", "$5", "v2"), a list
-number ("1. Buy milk"), or after a capitalised word ("Python 3"). "As spoken"
-keeps whatever the engine wrote.
+The speaker can choose for one number: "three in words" is three and "one in
+digits" is 1, whatever the setting. The choice joins the snippet mask, so
+nothing later rewrites it.
+
+Figures an engine wrote itself follow the same rules, in English only
+(`SpokenNumberFigures`). With symbols on, "20 percent" is 20% and "5 dollars" $5.
+"3 JS" and "3.js" are the name again outside Code and Terminal ("3 JS files" is
+a count). In newspaper style (Automatic numbers in prose), Parakeet Unified's "2
+ideas" becomes "two ideas", as Whisper's "two ideas" stays; Words does the same
+up to 99, except before an abbreviated unit ("8 GB", "5 pm"). Only a lone figure in
+running text: never one with a numbering word ("version 2"), in a series with a
+larger number ("5, 10, and 15"), inside a decimal, time, range, amount or code
+("2.5", "3:30", "$5", "v2"), a list number ("1. Buy milk"), or after a
+capitalised word ("Python 3"). Automatic also keeps one with a unit ("5
+minutes"). "As spoken" keeps whatever the engine wrote.
+
+These rules go further than VocaPhone's; mirror the changed cases in
+`spoken-numbers.tsv` there.
 
 One deliberate difference from VocaPhone: "second" after "twenty"–"ninety",
 "hundred", or a scale word stays an ordinal when no duration can be meant —

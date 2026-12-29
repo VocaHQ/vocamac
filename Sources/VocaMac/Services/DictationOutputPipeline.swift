@@ -9,8 +9,12 @@ struct DictationOutputResult: Equatable {
 
 /// How dictated number words are written.
 enum NumberWriting: Hashable, Sendable {
-    /// As spoken: "twenty three" stays words.
+    /// As spoken: "twenty three" stays words, and a figure the engine wrote
+    /// stays a figure.
     case words
+    /// Words, also where the engine wrote a figure: "20 minutes" becomes
+    /// "twenty minutes".
+    case spelledOut
     /// Every number as digits: "two ideas" becomes "2 ideas".
     case digits
     /// Digits where the app expects them (Chat, Slack, Code, Terminal);
@@ -20,16 +24,25 @@ enum NumberWriting: Hashable, Sendable {
     case automatic
 
     /// The conversion for text in `format`.
-    func mode(for format: WritingStyle) -> (digits: Bool, smallNumbersAsWords: Bool) {
+    func mode(for format: WritingStyle) -> Mode {
         switch self {
-        case .words: return (false, false)
-        case .digits: return (true, false)
+        case .words: return Mode(digits: false)
+        case .spelledOut: return Mode(digits: false, figuresAsWordsUpTo: 99)
+        case .digits: return Mode(digits: true)
         case .automatic:
             switch format {
-            case .chat, .slack, .code, .terminal: return (true, false)
-            case .plain, .email, .notes: return (true, true)
+            case .chat, .slack, .code, .terminal: return Mode(digits: true)
+            case .plain, .email, .notes: return Mode(digits: true, figuresAsWordsUpTo: 9)
             }
         }
+    }
+
+    struct Mode: Equatable {
+        /// Number words become figures.
+        var digits: Bool
+        /// The largest figure written as a word in prose, or 0 for none.
+        var figuresAsWordsUpTo = 0
+        var smallNumbersAsWords: Bool { digits && figuresAsWordsUpTo > 0 }
     }
 }
 
@@ -583,7 +596,7 @@ struct DictationOutputPipeline {
             emoji: options.spokenEmoji,
             numbers: (options.numbers ?? (options.numbersAsDigits ? .digits : .words)).mode(for: profile.format),
             symbols: options.numberSymbols, language: options.language,
-            figuresAsWords: isEnglishText && profile.format.supportsWording
+            isEnglishText: isEnglishText, isProse: profile.format.supportsWording
         )
         return .prepared(PreparedDictation(
             masked: converted.masked, closingGlyph: converted.closingGlyph,
@@ -1241,8 +1254,8 @@ struct DictationOutputPipeline {
     ///
     /// - Returns: The converted mask, and the glyph when one ends the text.
     static func convertSpokenForms(
-        _ masked: MaskedText, emoji: Bool, numbers: (digits: Bool, smallNumbersAsWords: Bool),
-        symbols: Bool = false, language: String?, figuresAsWords: Bool = false
+        _ masked: MaskedText, emoji: Bool, numbers: NumberWriting.Mode,
+        symbols: Bool = false, language: String?, isEnglishText: Bool = false, isProse: Bool = false
     ) -> (masked: MaskedText, closingGlyph: String?) {
         var text = masked.text
         var replacements = masked.replacements
@@ -1255,21 +1268,36 @@ struct DictationOutputPipeline {
                 return String(placeholder)
             }
         }
+        // Past here the mask holds numbers, which end a sentence like a word.
+        let emojiEnd = replacements.count
+        // Figures the engine wrote follow the same rules as spoken numbers,
+        // in English only: the passes in `SpokenNumberFigures` read English
+        // around the figure. Code and Terminal keep a "3.js" that may be a file.
+        if isEnglishText {
+            // First, so nothing below rewrites what the speaker asked for.
+            text = SpokenNumbers.applyingSpokenChoices(in: text) { chosen in
+                guard let placeholder = TextPlaceholder.character(at: replacements.count, base: masked.base) else {
+                    return chosen
+                }
+                replacements.append(chosen)
+                return String(placeholder)
+            }
+        }
         if numbers.digits {
             text = SpokenNumbers.digits(in: text, symbols: symbols, smallNumbersAsWords: numbers.smallNumbersAsWords)
+            if isEnglishText { text = SpokenNumbers.decimals(forFiguresIn: text) }
+            if isEnglishText, symbols { text = SpokenNumbers.symbols(forFiguresIn: text) }
         }
-        // Newspaper style asks for one to nine as words, so an engine that
-        // writes figures itself (Parakeet Unified: "2 ideas") reads the same
-        // as one that spells them out. "As spoken" (`NumberWriting.words`)
-        // keeps whatever the engine wrote. English prose only; see
-        // `SpokenNumbers.words(forFiguresIn:)`.
-        if figuresAsWords, numbers.digits, numbers.smallNumbersAsWords {
-            text = SpokenNumbers.words(forFiguresIn: text)
+        if isEnglishText, isProse {
+            text = SpokenNumbers.names(forFiguresIn: text)
+            if numbers.figuresAsWordsUpTo > 0 {
+                text = SpokenNumbers.words(forFiguresIn: text, upTo: numbers.figuresAsWordsUpTo)
+            }
         }
         var closingGlyph: String?
         if let last = text.last(where: { !$0.isWhitespace }),
            let index = TextPlaceholder.index(of: last, base: masked.base),
-           index >= masked.replacements.count, index < replacements.count {
+           index >= masked.replacements.count, index < emojiEnd {
             closingGlyph = replacements[index]
         }
         return (MaskedText(text: text, replacements: replacements, base: masked.base), closingGlyph)

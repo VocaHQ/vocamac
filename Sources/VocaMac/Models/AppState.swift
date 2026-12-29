@@ -467,17 +467,9 @@ final class AppState: ObservableObject {
     /// new install has, writes numbers by style (`NumberWriting.automatic`).
     /// A stored value is a choice the user made, and stays.
     @UserDefault(PreferenceKey.numbersAsDigits) var numbersAsDigitsChoice: Bool?
-    /// How dictated numbers are written; see `numbersAsDigitsChoice`.
-    var numberWriting: NumberWriting {
-        get { numbersAsDigitsChoice.map { $0 ? .digits : .words } ?? .automatic }
-        set {
-            switch newValue {
-            case .automatic: numbersAsDigitsChoice = nil
-            case .digits: numbersAsDigitsChoice = true
-            case .words: numbersAsDigitsChoice = false
-            }
-        }
-    }
+    /// With digits off, spell out figures an engine wrote too; see
+    /// `numberWriting`.
+    @UserDefault(PreferenceKey.numbersSpelledOut) var numbersSpelledOut: Bool = false
     /// "fifty percent" → "50%", "June twenty second" → "June 22". Applies
     /// whenever numbers are written as digits; off by default, because "$5"
     /// and "21st" are a house style, not a transcription.

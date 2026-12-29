@@ -66,7 +66,7 @@ enum SettingsArchiveService {
         PreferenceKey.externalMicWhenLidClosed: .bool, PreferenceKey.skipSilence: .bool,
         PreferenceKey.historyEnabled: .bool,
         PreferenceKey.historyKeepsAudio: .bool, PreferenceKey.modelKeepAliveEnabled: .bool,
-        PreferenceKey.numbersAsDigits: .bool, PreferenceKey.numberSymbols: .bool,
+        PreferenceKey.numbersAsDigits: .bool, PreferenceKey.numbersSpelledOut: .bool, PreferenceKey.numberSymbols: .bool,
         PreferenceKey.pauseParagraphs: .bool, PreferenceKey.codingAgentsAsProse: .bool,
         PreferenceKey.spokenEmoji: .bool, PreferenceKey.processWhileSpeaking: .bool,
         PreferenceKey.parakeetLiveStreaming: .bool,

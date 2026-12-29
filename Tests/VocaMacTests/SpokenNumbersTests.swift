@@ -99,9 +99,9 @@ final class SpokenNumbersTests: XCTestCase {
         XCTAssertEqual(converted("twenty twenty five"), "twenty twenty five")
     }
 
-    func testSpokenTimesAreLeftAlone() {
+    func testASpokenTimeNeedsAtInFrontOfIt() {
         XCTAssertEqual(converted("seven thirty"), "seven thirty")
-        XCTAssertEqual(converted("meet me at seven thirty"), "meet me at seven thirty")
+        XCTAssertEqual(converted("meet me at seven thirty"), "meet me at 7:30")
     }
 
     func testOrdinalsAreNeverRewritten() {

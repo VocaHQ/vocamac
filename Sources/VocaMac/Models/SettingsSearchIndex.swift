@@ -109,7 +109,7 @@ enum SettingsSearchIndex {
             page: .formatting,
             title: "Numbers",
             subtitle: "Write “twenty three” as “23”, by app or always",
-            keywords: ["numbers", "digits", "numerals", "output", "write numbers as digits"]
+            keywords: ["numbers", "digits", "numerals", "words", "spell out", "output", "write numbers as digits"]
         ),
         SettingsSearchEntry(
             id: "number-symbols",

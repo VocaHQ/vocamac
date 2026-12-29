@@ -27,11 +27,12 @@ extension SpokenNumbers {
             if number.first?.isNumber == true {
                 // "23", "3.5", "2 million".
                 let parts = number.split(separator: " ", maxSplits: 1).map(String.init)
-                guard let value = Double(parts[0].replacingOccurrences(of: ",", with: "")),
-                      let words = asWords ? spelledOut(value) : parts[0] else { continue }
+                guard let words = asWords ? spelledOut(figure: parts[0]) : parts[0] else { continue }
                 written = ([words] + parts.dropFirst()).joined(separator: " ")
             } else {
-                written = asWords ? number : digits(in: number)
+                // "a hundred in digits" is 100.
+                let counted = number.lowercased().hasPrefix("a ") ? "one " + number.dropFirst(2) : number
+                written = asWords ? number : digits(in: counted)
                 // "six seven in digits" isn't one number: leave what was said.
                 guard asWords || written.contains(where: \.isNumber) else { continue }
             }
@@ -48,8 +49,8 @@ extension SpokenNumbers {
         let openers = (Array(units.keys) + Array(teens.keys) + Array(tens.keys)).sorted().joined(separator: "|")
         let scales = "thousand|million|billion|trillion|lakh|crore"
         return try? NSRegularExpression(
-            pattern: #"(?i)(?<![\p{L}\p{N}.,-])((?:\#(openers))(?:[ -](?:and |point )?(?:\#(openers)|hundred|\#(scales)))*"#
-                + #"|\d[\d,]*(?:\.\d+)?(?: (?:\#(scales)))?)"#
+            pattern: #"(?i)(?<![\p{L}\p{N}.,-])((?:\#(openers)|a (?:hundred|\#(scales)))(?:[ -](?:and |point )?(?:\#(openers)|hundred|\#(scales)))*"#
+                + #"|(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?(?: (?:\#(scales)))?)"#
                 + #",? in (words|digits)\b(?! (?:of|with|that|like|and|form|format)\b)"#
         )
     }()
@@ -153,7 +154,7 @@ extension SpokenNumbers {
         // Back to front, so earlier ranges stay valid.
         for match in figurePattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).reversed() {
             guard let value = Int(ns.substring(with: match.range)), value <= limit,
-                  let spelled = spelledOut(Double(value)),
+                  let spelled = spelledOut(value),
                   !kept.contains(where: { NSIntersectionRange($0, match.range).length > 0 }) else { continue }
             let before = ns.substring(to: match.range.location)
             let after = ns.substring(from: match.range.upperBound)
@@ -198,8 +199,20 @@ extension SpokenNumbers {
     ]
 
     /// "two", "twenty-three".
-    private static func spelledOut(_ value: Double) -> String? {
+    private static func spelledOut(_ value: Int) -> String? {
         spellOut.string(from: NSNumber(value: value))
+    }
+
+    /// Words for "1,200" or "3.50". Decimals are read digit by digit, so a
+    /// final zero is kept. Nil past `maximum`, where the formatter may round.
+    private static func spelledOut(figure: String) -> String? {
+        let parts = figure.replacingOccurrences(of: ",", with: "").split(separator: ".").map(String.init)
+        guard let first = parts.first, let value = Int(first), value <= maximum, let whole = spelledOut(value) else {
+            return nil
+        }
+        guard parts.count > 1 else { return whole }
+        let decimals = parts[1].compactMap { $0.wholeNumberValue.flatMap { spelledOut($0) } }
+        return whole + " point " + decimals.joined(separator: " ")
     }
 
     private static var spellOut: NumberFormatter {

@@ -88,7 +88,11 @@ final class SpokenNumberFiguresTests: XCTestCase {
                 ("we need 4 in digits, thanks", "we need 4, thanks"),
                 ("it is three point five in digits", "it is 3.5"),
                 ("it is 3.5 in words", "it is three point five"),
+                ("it is 3.50 in words", "it is three point five zero"),
+                ("about 1,200 in words", "about one thousand two hundred"),
                 ("about 2 million in words", "about two million"),
+                ("about a hundred in words", "about a hundred"),
+                ("about a hundred in digits", "about 100"),
                 ("about two hundred and five in digits", "about 205"),
             ], numbers)
         }
@@ -108,6 +112,8 @@ final class SpokenNumberFiguresTests: XCTestCase {
     func testInWordsAsPartOfASentenceStays() async {
         await check([
             ("explain it in words", "explain it in words"),
+            ("the pair 1,2.5 in words", "the pair 1,2.5 in words"),
+            ("id 9007199254740993 in words", "id 9007199254740993 in words"),
             ("say ten in words of one syllable", "say 10 in words of one syllable"),
             ("six seven in digits", "six seven in digits"),
         ])

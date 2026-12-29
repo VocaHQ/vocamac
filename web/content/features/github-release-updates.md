@@ -15,7 +15,8 @@ If you installed VocaMac via Homebrew (`brew install --cask vocamac`), updates a
 
 The check is lightweight and rate-limit friendly:
 
-- automatic check on launch (at most once every 24 hours)
+- automatic check at launch and while the app runs (at most once every 24 hours)
+- a macOS notification the first time an automatic check finds a version, if you allow notifications
 - manual **Check for Updates...** button in **Settings / About**
 - no extra account, login, or update service required
 

@@ -142,6 +142,9 @@ final class UpdateChecker: ObservableObject {
     /// can tell it from an error that a later check settles.
     private var lastInstallFailure: UpdateState?
 
+    /// Counts "Later", so a check that was under way can tell.
+    private var dismissals = 0
+
     /// Announces an update that a check found on its own. Set by AppState.
     var notifier: (any UpdateNotifying)?
 
@@ -189,15 +192,19 @@ final class UpdateChecker: ObservableObject {
     func checkAutomaticallyIfDue(releaseProvider: () async throws -> GitHubRelease) async {
         // The App Store build is updated by the App Store; it never asks GitHub.
         guard AppDistribution.hasSelfUpdate, isCheckDue(), allowsAutomaticCheck else { return }
+        let dismissalsBefore = dismissals
         do {
             let release = try await releaseProvider()
             // The user may have started a check or a download meanwhile.
             guard allowsAutomaticCheck else { return }
             defaults.set(Date().timeIntervalSince1970, forKey: lastCheckKey)
+            // Or put off this very version.
+            if dismissals != dismissalsBefore,
+               defaults.string(forKey: dismissedVersionKey) == normalizeVersion(release.tagName) { return }
             defaults.removeObject(forKey: dismissedVersionKey)
-            if showsFailedInstall, !supersedesKnownUpdate(release) {
+            if showsFailedInstall, isOffered(release), isKnownUpdate(release) {
                 // Keep the advice on screen; the menu still offers the update.
-                if isOffered(release) { lastKnownUpdateInfo = buildUpdateInfo(from: release) ?? lastKnownUpdateInfo }
+                lastKnownUpdateInfo = buildUpdateInfo(from: release) ?? lastKnownUpdateInfo
             } else {
                 try apply(release)
             }
@@ -209,7 +216,11 @@ final class UpdateChecker: ObservableObject {
               defaults.string(forKey: notifiedVersionKey) != info.version else { return }
         // macOS may hold this for its permission question; the user can skip or
         // put off the update meanwhile.
-        if await notifier.notify(info, ifStill: { [weak self] in self?.lastKnownUpdateInfo == info }) {
+        let isStillNews: @MainActor () -> Bool = { [weak self] in
+            guard let self else { return false }
+            return self.lastKnownUpdateInfo == info && self.defaults.string(forKey: self.notifiedVersionKey) != info.version
+        }
+        if await notifier.notify(info, ifStill: isStillNews) {
             defaults.set(info.version, forKey: notifiedVersionKey)
         }
     }
@@ -227,10 +238,10 @@ final class UpdateChecker: ObservableObject {
         return updateState == lastInstallFailure
     }
 
-    /// Whether `release` is newer than the update already known.
-    private func supersedesKnownUpdate(_ release: GitHubRelease) -> Bool {
-        guard let known = lastKnownUpdateInfo else { return false }
-        return isOffered(release) && isNewerVersion(remote: normalizeVersion(release.tagName), current: known.version)
+    /// Whether `release` is the update a failed install was about. After a
+    /// relaunch without a cached release nothing is known, and it must be.
+    private func isKnownUpdate(_ release: GitHubRelease) -> Bool {
+        lastKnownUpdateInfo.map { $0.version == normalizeVersion(release.tagName) } ?? true
     }
 
     /// Show the update the last answer from GitHub held. Checks run once a
@@ -412,8 +423,12 @@ final class UpdateChecker: ObservableObject {
         notifier?.clear()
     }
 
-    func dismiss() {
-        if let version = lastKnownUpdateInfo?.version { defaults.set(version, forKey: dismissedVersionKey) }
+    /// "Later" for the version a window shows.
+    func dismiss(_ version: String) {
+        // A newer one may have arrived while the window showed this one.
+        if let known = lastKnownUpdateInfo, known.version != version { return }
+        dismissals += 1
+        defaults.set(version, forKey: dismissedVersionKey)
         lastKnownUpdateInfo = nil
         updateState = .idle
         notifier?.clear()

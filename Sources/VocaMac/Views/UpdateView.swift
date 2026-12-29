@@ -196,7 +196,7 @@ struct UpdateDetailView: View {
                 Spacer()
 
                 Button("Later") {
-                    appState.updateChecker.dismiss()
+                    appState.updateChecker.dismiss(info.version)
                     isPresented = false
                 }
                 .buttonStyle(VocaOutlineButtonStyle())

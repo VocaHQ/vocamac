@@ -391,7 +391,7 @@ final class UpdateCheckerAutomaticTests: XCTestCase {
         TestDefaults.store.set(Date().timeIntervalSince1970, forKey: lastCheckKey)
         let first = makeChecker()
         await first.checkOnLaunchIfNeeded()
-        first.dismiss()
+        first.dismiss("99.0.0")
 
         let relaunched = makeChecker()
         await relaunched.checkOnLaunchIfNeeded()
@@ -442,7 +442,7 @@ final class UpdateCheckerAutomaticTests: XCTestCase {
 
     func testNoNotificationForAnUpdatePutOffWhileMacOSAsks() async {
         let checker = makeChecker()
-        notifier.whileAsking = { checker.dismiss() }
+        notifier.whileAsking = { checker.dismiss("99.0.0") }
         await checker.checkAutomaticallyIfDue { self.release() }
         XCTAssertTrue(notifier.notified.isEmpty)
     }
@@ -461,5 +461,45 @@ final class UpdateCheckerAutomaticTests: XCTestCase {
         await checker.checkAutomaticallyIfDue { self.release("99.1.0") }
         checker.skipVersion("99.0.0")
         XCTAssertEqual(checker.activeUpdateInfo?.version, "99.1.0")
+    }
+
+    func testLaterOnAnOlderVersionKeepsTheNewerOffer() async {
+        let checker = makeChecker()
+        await checker.checkAutomaticallyIfDue { self.release("99.1.0") }
+        checker.dismiss("99.0.0")
+        XCTAssertEqual(checker.activeUpdateInfo?.version, "99.1.0")
+    }
+
+    func testLaterDuringACheckForTheSameVersionHolds() async {
+        let checker = makeChecker()
+        await checker.checkAutomaticallyIfDue { self.release() }
+        makeCheckDue()
+        await checker.checkAutomaticallyIfDue {
+            checker.dismiss("99.0.0")
+            return self.release()
+        }
+        XCTAssertNil(checker.activeUpdateInfo)
+        XCTAssertFalse(checker.isCheckDue())
+    }
+
+    func testNoNotificationAfterAManualCheckWhileMacOSAsks() async {
+        let checker = makeChecker()
+        // What a check by hand records.
+        notifier.whileAsking = { TestDefaults.store.set("99.0.0", forKey: "vocamac.update.notifiedVersion") }
+        await checker.checkAutomaticallyIfDue { self.release() }
+        XCTAssertTrue(notifier.notified.isEmpty)
+    }
+
+    func testAWithdrawnUpdateIsNotOfferedAfterItsInstallFailed() async {
+        for latest in ["98.0.0", "0.0.1"] {
+            let checker = makeChecker()
+            makeCheckDue()
+            await checker.checkAutomaticallyIfDue { self.release() }
+            checker.updateState = .installFailed(dmgPath: URL(fileURLWithPath: "/tmp/VocaMac.dmg"), message: "No")
+            makeCheckDue()
+            await checker.checkAutomaticallyIfDue { self.release(latest) }
+            XCTAssertEqual(checker.activeUpdateInfo?.version, latest == "98.0.0" ? latest : nil)
+            if case .installFailed = checker.updateState { XCTFail("Its DMG is the withdrawn version") }
+        }
     }
 }

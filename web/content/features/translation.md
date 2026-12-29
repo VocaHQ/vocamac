@@ -25,7 +25,7 @@ VocaMac uses OpenAI's Whisper model, which has a built-in translation capability
 
 The speech-processing step happens on your Mac. VocaMac does not send dictation audio to a Voca cloud endpoint; separate actions such as model and release downloads still need a network connection.
 
-The available source languages and results depend on the selected Whisper model. The current release (v1.4.0) exposes its supported language hints in Settings; it does not promise every language in Whisper's training data.
+The available source languages and results depend on the selected Whisper model. The current release (v1.4.1) exposes its supported language hints in Settings; it does not promise every language in Whisper's training data.
 
 ## Setting Your Source Language
 
@@ -105,7 +105,7 @@ VocaMac's translation feature represents a fundamentally different approach than
 
 - **Privacy**: after the model is present, speech processing runs on-device. Model downloads and update checks are separate network actions.
 - **Speed**: no network round trip for the speech-processing step
-- **Offline capability**: after the model is available, on-device transcription can work offline. The launch update check still happens when online.
+- **Offline capability**: after the model is available, on-device transcription can work offline. The daily update check still happens when online.
 - **No subscription fees**: translation is included with VocaMac
 
 This is ideal for anyone who speaks multiple languages and values both convenience and privacy in their workflow.

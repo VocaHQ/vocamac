@@ -295,6 +295,9 @@ final class UpdateChecker: ObservableObject {
             && isNewerVersion(remote: remoteVersion, current: normalizeVersion(currentAppVersion()))
     }
 
+    /// Offers `release`, or, when it isn't newer or the user skipped it, takes
+    /// back an earlier offer and its notification. Throws when it is on offer
+    /// but has no DMG for this Mac.
     private func apply(_ release: GitHubRelease) throws {
         guard isOffered(release) else {
             lastKnownUpdateInfo = nil
@@ -309,6 +312,8 @@ final class UpdateChecker: ObservableObject {
         showAvailable(info)
     }
 
+    /// Puts `info` on offer the way this copy updates: in the app, or with the
+    /// `brew` command when Homebrew installed it.
     private func showAvailable(_ info: UpdateInfo) {
         if let homebrewInstall {
             updateState = .updateAvailableViaHomebrew(info: info, install: homebrewInstall)

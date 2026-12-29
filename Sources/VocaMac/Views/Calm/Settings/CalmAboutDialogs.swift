@@ -146,7 +146,7 @@ struct CalmUpdateDialog: View {
 
     /// Hides this update for 24 hours.
     private func later() {
-        appState.updateChecker.dismiss()
+        appState.updateChecker.dismiss(info.version)
         dismissDialog?()
     }
 

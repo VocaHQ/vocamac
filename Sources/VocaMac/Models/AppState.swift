@@ -2499,7 +2499,7 @@ final class AppState: ObservableObject {
         // Start it now instead of after both models finish loading, which on
         // a cold CoreML compile can take minutes.
         let updateCheck = Task<Void, Never> { @MainActor [weak self] in
-            await self?.updateChecker.checkOnLaunchIfNeeded()
+            await self?.startUpdateChecks()
         }
 
         transcriber.removeRetiredEngineState()

@@ -136,7 +136,8 @@ GitHub redirects; optionally `brew untap jatinkrmalik/vocamac && brew tap vocahq
 
 VocaMac includes an in-app update checker powered by GitHub Releases:
 
-- Automatic check on launch (throttled to once every 24 hours)
+- Automatic check on launch and while the app runs (at most once every 24 hours)
+- A macOS notification the first time an automatic check finds a version
 - Manual check via **Settings -> About -> Check for Updates...**
 - If a new version is available, VocaMac downloads the latest `arm64` DMG with progress
 - Downloaded DMG integrity is verified using GitHub's SHA-256 release digest

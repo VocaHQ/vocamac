@@ -131,14 +131,135 @@ final class UpdateChecker: ObservableObject {
     /// we can serve a cached result on 304 without a second network call.
     private let cachedResponseKey = "vocamac.update.cachedResponse"
 
-    func checkOnLaunchIfNeeded() async {
-        // The App Store build is updated by the App Store; it never asks GitHub.
-        guard AppDistribution.hasSelfUpdate else { return }
-        let lastCheckTime = UserDefaults.standard.double(forKey: lastCheckKey)
-        let shouldCheck = Date().timeIntervalSince1970 - lastCheckTime > checkInterval
-        guard shouldCheck else { return }
-        await checkForUpdates()
+    /// The last version the user was told about, so each is announced once.
+    private let notifiedVersionKey = "vocamac.update.notifiedVersion"
+
+    /// The version put off with "Later", which stays hidden after a relaunch
+    /// until the next daily check.
+    private let dismissedVersionKey = "vocamac.update.dismissedVersion"
+
+    /// What `reportLastInstallResult` put on screen, so an automatic check
+    /// can tell it from an error that a later check settles.
+    private var lastInstallFailure: UpdateState?
+
+    /// Counts "Later", so a check that was under way can tell.
+    private var dismissals = 0
+
+    /// Announces an update that a check found on its own. Set by AppState.
+    var notifier: (any UpdateNotifying)?
+
+    private let defaults: UserDefaults
+    private var periodicTimer: Timer?
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
     }
+
+    // MARK: - Automatic checks
+
+    func checkOnLaunchIfNeeded() async {
+        if defaults.string(forKey: dismissedVersionKey) == nil { restoreKnownUpdate() }
+        if activeUpdateInfo == nil { notifier?.clear() }
+        await checkAutomaticallyIfDue()
+    }
+
+    /// Keep checking while the app runs. The timer only asks whether a check
+    /// is due, so GitHub is still asked at most once a day, and a check that
+    /// failed (offline at login) or came due during sleep runs within the hour.
+    func startPeriodicChecks() {
+        guard AppDistribution.hasSelfUpdate, periodicTimer == nil else { return }
+        let timer = Timer(timeInterval: 60 * 60, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in await self?.checkAutomaticallyIfDue() }
+        }
+        timer.tolerance = 10 * 60
+        RunLoop.main.add(timer, forMode: .common)
+        periodicTimer = timer
+    }
+
+    /// Whether a day has passed since GitHub last answered.
+    func isCheckDue(now: Date = Date()) -> Bool {
+        let elapsed = now.timeIntervalSince1970 - defaults.double(forKey: lastCheckKey)
+        // Negative: the clock was set back since.
+        return elapsed > checkInterval || elapsed < 0
+    }
+
+    func checkAutomaticallyIfDue() async {
+        await checkAutomaticallyIfDue(releaseProvider: { try await self.fetchLatestRelease() })
+    }
+
+    /// A check the user didn't ask for: it never shows "Checking…" or an
+    /// error, and never interrupts a download or an install.
+    func checkAutomaticallyIfDue(releaseProvider: () async throws -> GitHubRelease) async {
+        // The App Store build is updated by the App Store; it never asks GitHub.
+        guard AppDistribution.hasSelfUpdate, isCheckDue(), allowsAutomaticCheck else { return }
+        let dismissalsBefore = dismissals
+        do {
+            let release = try await releaseProvider()
+            // The user may have started a check or a download meanwhile.
+            guard allowsAutomaticCheck else { return }
+            defaults.set(Date().timeIntervalSince1970, forKey: lastCheckKey)
+            // Or put off this very version.
+            if dismissals != dismissalsBefore,
+               defaults.string(forKey: dismissedVersionKey) == normalizeVersion(release.tagName) { return }
+            defaults.removeObject(forKey: dismissedVersionKey)
+            if showsFailedInstall, isOffered(release), isKnownUpdate(release) {
+                // Keep the advice on screen; the menu still offers the update.
+                lastKnownUpdateInfo = buildUpdateInfo(from: release) ?? lastKnownUpdateInfo
+            } else {
+                try apply(release)
+            }
+        } catch {
+            VocaLogger.warning(.updateChecker, "Automatic update check failed: \(error.localizedDescription)")
+            return
+        }
+        guard let info = lastKnownUpdateInfo, let notifier,
+              defaults.string(forKey: notifiedVersionKey) != info.version else { return }
+        // macOS may hold this for its permission question; the user can skip or
+        // put off the update meanwhile.
+        let isStillNews: @MainActor () -> Bool = { [weak self] in
+            guard let self else { return false }
+            return self.lastKnownUpdateInfo == info && self.defaults.string(forKey: self.notifiedVersionKey) != info.version
+        }
+        if await notifier.notify(info, ifStill: isStillNews) {
+            defaults.set(info.version, forKey: notifiedVersionKey)
+        }
+    }
+
+    private var allowsAutomaticCheck: Bool {
+        switch updateState {
+        case .idle, .upToDate, .updateAvailable, .updateAvailableViaHomebrew, .error, .installFailed: return true
+        case .checking, .downloading, .verifying, .readyToInstall, .installing: return false
+        }
+    }
+
+    /// Whether the user is being told an install failed and what to do.
+    private var showsFailedInstall: Bool {
+        if case .installFailed = updateState { return true }
+        return updateState == lastInstallFailure
+    }
+
+    /// Whether `release` is the update a failed install was about. After a
+    /// relaunch without a cached release nothing is known, and it must be.
+    private func isKnownUpdate(_ release: GitHubRelease) -> Bool {
+        lastKnownUpdateInfo.map { $0.version == normalizeVersion(release.tagName) } ?? true
+    }
+
+    /// Show the update the last answer from GitHub held. Checks run once a
+    /// day, so after a relaunch a known update stayed hidden until the next.
+    func restoreKnownUpdate() {
+        guard AppDistribution.hasSelfUpdate, activeUpdateInfo == nil,
+              let data = defaults.string(forKey: cachedResponseKey)?.data(using: .utf8),
+              let release = try? JSONDecoder().decode(GitHubRelease.self, from: data),
+              isOffered(release), let info = buildUpdateInfo(from: release) else { return }
+        lastKnownUpdateInfo = info
+        // Leave a message such as a failed install on screen.
+        switch updateState {
+        case .idle, .upToDate: showAvailable(info)
+        default: break
+        }
+    }
+
+    // MARK: - Checks the user asked for
 
     func checkForUpdates() async {
         await checkForUpdates(releaseProvider: { try await self.fetchLatestRelease() })
@@ -150,34 +271,56 @@ final class UpdateChecker: ObservableObject {
 
         do {
             let release = try await releaseProvider()
-            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: lastCheckKey)
-
-            let remoteVersion = normalizeVersion(release.tagName)
-            let currentVersion = normalizeVersion(currentAppVersion())
-
-            if UserDefaults.standard.string(forKey: skippedVersionKey) == remoteVersion {
-                updateState = .upToDate
-                return
-            }
-
-            if isNewerVersion(remote: remoteVersion, current: currentVersion) {
-                guard let info = buildUpdateInfo(from: release) else {
-                    throw UpdateCheckerError.noDMGAsset
-                }
-                lastKnownUpdateInfo = info
-                if let homebrewInstall {
-                    updateState = .updateAvailableViaHomebrew(info: info, install: homebrewInstall)
-                    VocaLogger.info(.updateChecker, "Update available via Homebrew cask \(homebrewInstall.caskToken): \(info.tagName)")
-                } else {
-                    updateState = .updateAvailable(info)
-                    VocaLogger.info(.updateChecker, "Update available: \(info.tagName)")
-                }
-            } else {
-                updateState = .upToDate
+            defaults.set(Date().timeIntervalSince1970, forKey: lastCheckKey)
+            try apply(release)
+            // The user is looking at it: no notification later, and none left
+            // over from an older version.
+            notifier?.clear()
+            defaults.removeObject(forKey: dismissedVersionKey)
+            if let info = lastKnownUpdateInfo {
+                defaults.set(info.version, forKey: notifiedVersionKey)
             }
         } catch {
             updateState = .error(error.localizedDescription)
             VocaLogger.error(.updateChecker, "Update check failed: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - Result of a check
+
+    /// Newer than this app, and not a version the user chose to skip.
+    private func isOffered(_ release: GitHubRelease) -> Bool {
+        let remoteVersion = normalizeVersion(release.tagName)
+        return defaults.string(forKey: skippedVersionKey) != remoteVersion
+            && isNewerVersion(remote: remoteVersion, current: normalizeVersion(currentAppVersion()))
+    }
+
+    /// Offers `release`, or, when it isn't newer or the user skipped it, takes
+    /// back an earlier offer and its notification. Throws when it is on offer
+    /// but has no DMG for this Mac.
+    private func apply(_ release: GitHubRelease) throws {
+        guard isOffered(release) else {
+            lastKnownUpdateInfo = nil
+            updateState = .upToDate
+            notifier?.clear()
+            return
+        }
+        guard let info = buildUpdateInfo(from: release) else {
+            throw UpdateCheckerError.noDMGAsset
+        }
+        lastKnownUpdateInfo = info
+        showAvailable(info)
+    }
+
+    /// Puts `info` on offer the way this copy updates: in the app, or with the
+    /// `brew` command when Homebrew installed it.
+    private func showAvailable(_ info: UpdateInfo) {
+        if let homebrewInstall {
+            updateState = .updateAvailableViaHomebrew(info: info, install: homebrewInstall)
+            VocaLogger.info(.updateChecker, "Update available via Homebrew cask \(homebrewInstall.caskToken): \(info.tagName)")
+        } else {
+            updateState = .updateAvailable(info)
+            VocaLogger.info(.updateChecker, "Update available: \(info.tagName)")
         }
     }
 
@@ -258,7 +401,9 @@ final class UpdateChecker: ObservableObject {
         if result.hasPrefix("failed") {
             VocaLogger.error(.updateChecker, "Last update: \(result)")
             let reason = result.dropFirst("failed: ".count)
-            updateState = .error("The last update didn't install: \(reason). Download it again or install from the DMG.")
+            let failure = UpdateState.error("The last update didn't install: \(reason). Download it again or install from the DMG.")
+            updateState = failure
+            lastInstallFailure = failure
         } else {
             VocaLogger.info(.updateChecker, "Last update: \(result)")
         }
@@ -275,14 +420,23 @@ final class UpdateChecker: ObservableObject {
     }
 
     func skipVersion(_ version: String) {
-        UserDefaults.standard.set(version, forKey: skippedVersionKey)
+        defaults.set(version, forKey: skippedVersionKey)
+        // A newer one may have arrived while the window showed this one.
+        if let known = lastKnownUpdateInfo, known.version != version { return }
         lastKnownUpdateInfo = nil
         updateState = .upToDate
+        notifier?.clear()
     }
 
-    func dismiss() {
+    /// "Later" for the version a window shows.
+    func dismiss(_ version: String) {
+        // A newer one may have arrived while the window showed this one.
+        if let known = lastKnownUpdateInfo, known.version != version { return }
+        dismissals += 1
+        defaults.set(version, forKey: dismissedVersionKey)
         lastKnownUpdateInfo = nil
         updateState = .idle
+        notifier?.clear()
     }
 
     func normalizeVersion(_ version: String) -> String {
@@ -332,7 +486,7 @@ final class UpdateChecker: ObservableObject {
 
         // Send cached ETag so GitHub returns 304 Not Modified (rate-limit free)
         // when the release hasn't changed since our last check.
-        if let cachedETag = UserDefaults.standard.string(forKey: etagKey) {
+        if let cachedETag = defaults.string(forKey: etagKey) {
             request.setValue(cachedETag, forHTTPHeaderField: "If-None-Match")
         }
 
@@ -346,10 +500,10 @@ final class UpdateChecker: ObservableObject {
         case 200:
             // Fresh response — persist ETag and body for future conditional requests
             if let newETag = httpResponse.value(forHTTPHeaderField: "ETag") {
-                UserDefaults.standard.set(newETag, forKey: etagKey)
+                defaults.set(newETag, forKey: etagKey)
             }
             if let jsonString = String(data: data, encoding: .utf8) {
-                UserDefaults.standard.set(jsonString, forKey: cachedResponseKey)
+                defaults.set(jsonString, forKey: cachedResponseKey)
             }
             VocaLogger.debug(.updateChecker, "GitHub API: 200 OK — fresh release data received")
             return try JSONDecoder().decode(GitHubRelease.self, from: data)
@@ -357,10 +511,10 @@ final class UpdateChecker: ObservableObject {
         case 304:
             // Not Modified — serve from cache, no rate-limit cost
             VocaLogger.debug(.updateChecker, "GitHub API: 304 Not Modified — serving cached release")
-            guard let cachedJSON = UserDefaults.standard.string(forKey: cachedResponseKey),
+            guard let cachedJSON = defaults.string(forKey: cachedResponseKey),
                   let cachedData = cachedJSON.data(using: .utf8) else {
                 // Cache miss despite 304 (e.g. UserDefaults cleared) — clear ETag and retry next time
-                UserDefaults.standard.removeObject(forKey: etagKey)
+                defaults.removeObject(forKey: etagKey)
                 throw UpdateCheckerError.invalidResponse
             }
             return try JSONDecoder().decode(GitHubRelease.self, from: cachedData)

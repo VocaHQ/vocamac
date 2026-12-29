@@ -49,7 +49,7 @@ extension SpokenNumbers {
         let openers = (Array(units.keys) + Array(teens.keys) + Array(tens.keys)).sorted().joined(separator: "|")
         let scales = "thousand|million|billion|trillion|lakh|crore"
         return try? NSRegularExpression(
-            pattern: #"(?i)(?<![\p{L}\p{N}.,-])((?:\#(openers)|a (?:hundred|\#(scales)))(?:[ -](?:and |point )?(?:\#(openers)|hundred|\#(scales)))*"#
+            pattern: #"(?i)(?<![\p{L}\p{N}.,-])((?:\#(openers)|(?<!quarter of )(?<!third of )(?:half )?a (?:hundred|\#(scales)))(?:[ -](?:and |point )?(?:\#(openers)|hundred|\#(scales)))*"#
                 + #"|(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?(?: (?:\#(scales)))?)"#
                 + #",? in (words|digits)\b(?! (?:of|with|that|like|and|form|format)\b)"#
         )
@@ -204,10 +204,10 @@ extension SpokenNumbers {
     }
 
     /// Words for "1,200" or "3.50". Decimals are read digit by digit, so a
-    /// final zero is kept. Nil past `maximum`, where the formatter may round.
+    /// final zero is kept. Nil past what the formatter writes exactly.
     private static func spelledOut(figure: String) -> String? {
         let parts = figure.replacingOccurrences(of: ",", with: "").split(separator: ".").map(String.init)
-        guard let first = parts.first, let value = Int(first), value <= maximum, let whole = spelledOut(value) else {
+        guard let first = parts.first, let value = Int(first), value < 1_000_000_000_000_000, let whole = spelledOut(value) else {
             return nil
         }
         guard parts.count > 1 else { return whole }

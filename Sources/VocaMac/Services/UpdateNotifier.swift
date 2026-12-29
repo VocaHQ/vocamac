@@ -10,8 +10,10 @@ import UserNotifications
 
 @MainActor
 protocol UpdateNotifying: AnyObject {
-    /// Shows that `info` is available. Returns whether macOS accepted it.
-    func notify(_ info: UpdateInfo) async -> Bool
+    /// Shows that `info` is available, unless `isCurrent` says it no longer
+    /// is once the user has answered macOS's permission question. Returns
+    /// whether macOS accepted it.
+    func notify(_ info: UpdateInfo, ifStill isCurrent: @MainActor () -> Bool) async -> Bool
     /// Takes back a notification about a version that is no longer news.
     func clear()
 }
@@ -36,13 +38,15 @@ final class UpdateNotifier: NSObject, UpdateNotifying {
         UNUserNotificationCenter.current().delegate = self
     }
 
-    func notify(_ info: UpdateInfo) async -> Bool {
+    func notify(_ info: UpdateInfo, ifStill isCurrent: @MainActor () -> Bool) async -> Bool {
         guard isSupported else { return false }
         do {
-            guard try await Self.post(title: Self.title(for: info), body: Self.body) else {
+            guard try await Self.requestPermission() else {
                 VocaLogger.info(.updateChecker, "Notifications are off for VocaMac: the update shows in the menu only")
                 return false
             }
+            guard isCurrent() else { return false }
+            try await Self.post(title: Self.title(for: info), body: Self.body)
             return true
         } catch {
             VocaLogger.warning(.updateChecker, "Could not show the update notification: \(error.localizedDescription)")
@@ -50,19 +54,21 @@ final class UpdateNotifier: NSObject, UpdateNotifying {
         }
     }
 
-    /// Off the main actor throughout, so the notification center, which isn't
-    /// Sendable, never crosses to another one. False when the user has
-    /// notifications off for VocaMac.
-    nonisolated private static func post(title: String, body: String) async throws -> Bool {
-        let center = UNUserNotificationCenter.current()
-        // Asked here, the first time there is something to say, not at
-        // launch. macOS shows its question once and remembers the answer.
-        guard try await center.requestAuthorization(options: [.alert]) else { return false }
+    // Both run off the main actor throughout, so the notification center,
+    // which isn't Sendable, never crosses from one actor to another.
+
+    /// Asked the first time there is something to say, not at launch. macOS
+    /// shows its question once and remembers the answer.
+    nonisolated private static func requestPermission() async throws -> Bool {
+        try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
+    }
+
+    nonisolated private static func post(title: String, body: String) async throws {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        try await center.add(UNNotificationRequest(identifier: requestIdentifier, content: content, trigger: nil))
-        return true
+        let request = UNNotificationRequest(identifier: requestIdentifier, content: content, trigger: nil)
+        try await UNUserNotificationCenter.current().add(request)
     }
 
     func clear() {

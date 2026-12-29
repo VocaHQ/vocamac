@@ -134,6 +134,14 @@ final class UpdateChecker: ObservableObject {
     /// The last version the user was told about, so each is announced once.
     private let notifiedVersionKey = "vocamac.update.notifiedVersion"
 
+    /// The version put off with "Later", which stays hidden after a relaunch
+    /// until the next daily check.
+    private let dismissedVersionKey = "vocamac.update.dismissedVersion"
+
+    /// What `reportLastInstallResult` put on screen, so an automatic check
+    /// can tell it from an error that a later check settles.
+    private var lastInstallFailure: UpdateState?
+
     /// Announces an update that a check found on its own. Set by AppState.
     var notifier: (any UpdateNotifying)?
 
@@ -147,7 +155,7 @@ final class UpdateChecker: ObservableObject {
     // MARK: - Automatic checks
 
     func checkOnLaunchIfNeeded() async {
-        restoreKnownUpdate()
+        if defaults.string(forKey: dismissedVersionKey) == nil { restoreKnownUpdate() }
         if activeUpdateInfo == nil { notifier?.clear() }
         await checkAutomaticallyIfDue()
     }
@@ -186,23 +194,43 @@ final class UpdateChecker: ObservableObject {
             // The user may have started a check or a download meanwhile.
             guard allowsAutomaticCheck else { return }
             defaults.set(Date().timeIntervalSince1970, forKey: lastCheckKey)
-            try apply(release)
+            defaults.removeObject(forKey: dismissedVersionKey)
+            if showsFailedInstall, !supersedesKnownUpdate(release) {
+                // Keep the advice on screen; the menu still offers the update.
+                if isOffered(release) { lastKnownUpdateInfo = buildUpdateInfo(from: release) ?? lastKnownUpdateInfo }
+            } else {
+                try apply(release)
+            }
         } catch {
             VocaLogger.warning(.updateChecker, "Automatic update check failed: \(error.localizedDescription)")
             return
         }
         guard let info = lastKnownUpdateInfo, let notifier,
               defaults.string(forKey: notifiedVersionKey) != info.version else { return }
-        if await notifier.notify(info) {
+        // macOS may hold this for its permission question; the user can skip or
+        // put off the update meanwhile.
+        if await notifier.notify(info, ifStill: { [weak self] in self?.lastKnownUpdateInfo == info }) {
             defaults.set(info.version, forKey: notifiedVersionKey)
         }
     }
 
     private var allowsAutomaticCheck: Bool {
         switch updateState {
-        case .idle, .upToDate, .updateAvailable, .updateAvailableViaHomebrew, .error: return true
-        case .checking, .downloading, .verifying, .readyToInstall, .installing, .installFailed: return false
+        case .idle, .upToDate, .updateAvailable, .updateAvailableViaHomebrew, .error, .installFailed: return true
+        case .checking, .downloading, .verifying, .readyToInstall, .installing: return false
         }
+    }
+
+    /// Whether the user is being told an install failed and what to do.
+    private var showsFailedInstall: Bool {
+        if case .installFailed = updateState { return true }
+        return updateState == lastInstallFailure
+    }
+
+    /// Whether `release` is newer than the update already known.
+    private func supersedesKnownUpdate(_ release: GitHubRelease) -> Bool {
+        guard let known = lastKnownUpdateInfo else { return false }
+        return isOffered(release) && isNewerVersion(remote: normalizeVersion(release.tagName), current: known.version)
     }
 
     /// Show the update the last answer from GitHub held. Checks run once a
@@ -234,7 +262,10 @@ final class UpdateChecker: ObservableObject {
             let release = try await releaseProvider()
             defaults.set(Date().timeIntervalSince1970, forKey: lastCheckKey)
             try apply(release)
-            // The user is looking at it: no notification later.
+            // The user is looking at it: no notification later, and none left
+            // over from an older version.
+            notifier?.clear()
+            defaults.removeObject(forKey: dismissedVersionKey)
             if let info = lastKnownUpdateInfo {
                 defaults.set(info.version, forKey: notifiedVersionKey)
             }
@@ -257,6 +288,7 @@ final class UpdateChecker: ObservableObject {
         guard isOffered(release) else {
             lastKnownUpdateInfo = nil
             updateState = .upToDate
+            notifier?.clear()
             return
         }
         guard let info = buildUpdateInfo(from: release) else {
@@ -353,7 +385,9 @@ final class UpdateChecker: ObservableObject {
         if result.hasPrefix("failed") {
             VocaLogger.error(.updateChecker, "Last update: \(result)")
             let reason = result.dropFirst("failed: ".count)
-            updateState = .error("The last update didn't install: \(reason). Download it again or install from the DMG.")
+            let failure = UpdateState.error("The last update didn't install: \(reason). Download it again or install from the DMG.")
+            updateState = failure
+            lastInstallFailure = failure
         } else {
             VocaLogger.info(.updateChecker, "Last update: \(result)")
         }
@@ -371,12 +405,15 @@ final class UpdateChecker: ObservableObject {
 
     func skipVersion(_ version: String) {
         defaults.set(version, forKey: skippedVersionKey)
+        // A newer one may have arrived while the window showed this one.
+        if let known = lastKnownUpdateInfo, known.version != version { return }
         lastKnownUpdateInfo = nil
         updateState = .upToDate
         notifier?.clear()
     }
 
     func dismiss() {
+        if let version = lastKnownUpdateInfo?.version { defaults.set(version, forKey: dismissedVersionKey) }
         lastKnownUpdateInfo = nil
         updateState = .idle
         notifier?.clear()

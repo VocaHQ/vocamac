@@ -159,8 +159,15 @@ enum SpokenNumbers {
         }
         guard tokens.last?.isConnector == false, let phrase = parse(tokens),
               let first = words.ranges.first, let last = words.ranges.last else { return nil }
-        return words.text.substring(to: first.location) + phrase.formatted
-            + words.text.substring(from: last.upperBound)
+        let before = words.text.substring(to: first.location), after = words.text.substring(from: last.upperBound)
+        guard isOnlyPunctuation(before + after) else { return nil }
+        return before + phrase.formatted + after
+    }
+
+    /// Nothing but spaces and punctuation: no letters or figures, and no
+    /// placeholder standing for a snippet or an emoji.
+    static func isOnlyPunctuation(_ text: String) -> Bool {
+        text.allSatisfy { $0.isWhitespace || $0.isPunctuation }
     }
 
     /// Words `first...last` and what to write for them. A nil replacement

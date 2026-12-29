@@ -24,9 +24,12 @@ extension SpokenNumbers {
             let number = ns.substring(with: match.range(at: 1))
             let asWords = ns.substring(with: match.range(at: 2)).lowercased() == "words"
             let written: String
-            if let value = Int(number.replacingOccurrences(of: ",", with: "")) {
-                guard let words = asWords ? spelledOut(value) : number else { continue }
-                written = words
+            if number.first?.isNumber == true {
+                // "23", "3.5", "2 million".
+                let parts = number.split(separator: " ", maxSplits: 1).map(String.init)
+                guard let value = Double(parts[0].replacingOccurrences(of: ",", with: "")),
+                      let words = asWords ? spelledOut(value) : parts[0] else { continue }
+                written = ([words] + parts.dropFirst()).joined(separator: " ")
             } else {
                 written = asWords ? number : digits(in: number)
                 // "six seven in digits" isn't one number: leave what was said.
@@ -42,10 +45,11 @@ extension SpokenNumbers {
     /// A number, then "in words" or "in digits" where the phrase ends. "ten in
     /// words of one syllable" is a sentence.
     private static let choicePattern: NSRegularExpression? = {
-        let words = (Array(units.keys) + Array(teens.keys) + Array(tens.keys)
-            + ["hundred", "thousand", "million", "billion", "lakh", "crore"]).sorted().joined(separator: "|")
+        let openers = (Array(units.keys) + Array(teens.keys) + Array(tens.keys)).sorted().joined(separator: "|")
+        let scales = "thousand|million|billion|trillion|lakh|crore"
         return try? NSRegularExpression(
-            pattern: #"(?i)(?<![\p{L}\p{N}.,-])((?:\#(words))(?:[ -](?:and )?(?:\#(words)))*|\d[\d,]*)"#
+            pattern: #"(?i)(?<![\p{L}\p{N}.,-])((?:\#(openers))(?:[ -](?:and |point )?(?:\#(openers)|hundred|\#(scales)))*"#
+                + #"|\d[\d,]*(?:\.\d+)?(?: (?:\#(scales)))?)"#
                 + #",? in (words|digits)\b(?! (?:of|with|that|like|and|form|format)\b)"#
         )
     }()
@@ -141,7 +145,7 @@ extension SpokenNumbers {
     static func words(forFiguresIn text: String, upTo limit: Int = 9) -> String {
         guard let figurePattern, text.contains(where: \.isNumber) else { return text }
         // Newspaper style is for prose: a dictation that is only a number is one.
-        if limit < 10, !text.contains(where: \.isLetter) { return text }
+        if limit < 10, isOnlyPunctuation(text.filter { !$0.isNumber }) { return text }
         let ns = text as NSString
         let units = limit > 9 ? figureUnits : quantifyingUnits
         let kept = seriesInFigures(in: ns, limit: limit + 1)
@@ -149,7 +153,7 @@ extension SpokenNumbers {
         // Back to front, so earlier ranges stay valid.
         for match in figurePattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).reversed() {
             guard let value = Int(ns.substring(with: match.range)), value <= limit,
-                  let spelled = spelledOut(value),
+                  let spelled = spelledOut(Double(value)),
                   !kept.contains(where: { NSIntersectionRange($0, match.range).length > 0 }) else { continue }
             let before = ns.substring(to: match.range.location)
             let after = ns.substring(from: match.range.upperBound)
@@ -194,7 +198,7 @@ extension SpokenNumbers {
     ]
 
     /// "two", "twenty-three".
-    private static func spelledOut(_ value: Int) -> String? {
+    private static func spelledOut(_ value: Double) -> String? {
         spellOut.string(from: NSNumber(value: value))
     }
 

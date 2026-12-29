@@ -86,8 +86,23 @@ final class SpokenNumberFiguresTests: XCTestCase {
                 ("pick one in digits", "pick 1"),
                 ("we need twenty three in digits, thanks", "we need 23, thanks"),
                 ("we need 4 in digits, thanks", "we need 4, thanks"),
+                ("it is three point five in digits", "it is 3.5"),
+                ("it is 3.5 in words", "it is three point five"),
+                ("about 2 million in words", "about two million"),
+                ("about two hundred and five in digits", "about 205"),
             ], numbers)
         }
+    }
+
+    /// The snippet is a placeholder by then, not a sign that "two" is alone.
+    func testANumberBesideASnippetIsNotOnItsOwn() async {
+        let result = await DictationOutputPipeline(cleaner: MockTranscriptCleanup(), snippets: SnippetExpander()).process(
+            "two signature", profile: WritingProfile(format: .plain, rules: WritingStyle.plain.defaultRules),
+            snippetList: [Snippet(trigger: "signature", expansion: "Best, Sam")],
+            cleanupEnabled: false, rewritingEnabled: false, model: .defaultKind, customPrompt: "",
+            language: "en", autoCapitalize: false, trailingSpace: false, numbers: .automatic
+        )
+        XCTAssertEqual(result.text, "two Best, Sam")
     }
 
     func testInWordsAsPartOfASentenceStays() async {

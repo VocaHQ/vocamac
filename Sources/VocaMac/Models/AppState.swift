@@ -491,10 +491,10 @@ final class AppState: ObservableObject {
     @UserDefault(PreferenceKey.pauseParagraphs) var pauseParagraphs: Bool = true
     @UserDefault(PreferenceKey.autoPauseEnabled) var autoPauseEnabled: Bool = false
     @UserDefault(PreferenceKey.autoPausePollInterval) var autoPausePollIntervalSeconds: Double = 5
-    /// On by default: a menu bar app should not hold a speech model and a
-    /// cleanup LLM (together often 1–3 GB) all day for a dictation an hour.
-    /// Thirty minutes keeps the model warm through a working session.
-    @UserDefault(PreferenceKey.modelKeepAliveEnabled) var modelKeepAliveEnabled: Bool = true
+    /// Off by default: models stay loaded, so a dictation after a break starts
+    /// at once. Turning it on frees them (often 1–3 GB) when idle, and when
+    /// macOS reports memory pressure.
+    @UserDefault(PreferenceKey.modelKeepAliveEnabled) var modelKeepAliveEnabled: Bool = false
     @UserDefault(PreferenceKey.modelKeepAliveIdleTimeout) var modelKeepAliveIdleTimeoutSeconds: Double = ModelKeepAlive.defaultIdleTimeoutSeconds
     @UserDefault(PreferenceKey.writingStyleEnabled) var writingStyleEnabled: Bool = true
     /// Clean up dictation into a terminal as prose when its tab in front runs

@@ -24,8 +24,15 @@ final class ModelSettingsAuditTests: XCTestCase {
 
     func testIdleTimerIsArmedAtLaunchWithoutADictation() {
         let (appState, _) = AppState.makeTestState()
+        appState.modelKeepAliveEnabled = true
         appState.setupPowerManagement()
         XCTAssertTrue(appState.modelKeepAlive.isArmed, "An app opened and never used still frees its models")
+    }
+
+    func testIdleTimerIsNotArmedAtLaunchByDefault() {
+        let (appState, _) = AppState.makeTestState()
+        appState.setupPowerManagement()
+        XCTAssertFalse(appState.modelKeepAlive.isArmed)
     }
 
     func testTurningIdleUnloadOnOrOffAppliesAtOnce() {
@@ -42,6 +49,7 @@ final class ModelSettingsAuditTests: XCTestCase {
 
     func testIdleTimerStaysOffWhilePausedForAnApp() {
         let (appState, _) = AppState.makeTestState()
+        appState.modelKeepAliveEnabled = true
         appState.setupPowerManagement()
         appState.modelKeepAlive.cancel()
         appState.isAutoPaused = true

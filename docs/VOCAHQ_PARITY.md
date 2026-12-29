@@ -43,7 +43,7 @@ Status as of the #207 parity ship. Update cells when follow-up PRs land.
 | Output | Custom vocabulary | No | Yes (Whisper) | Keep; feed Linux later |
 | Output | Translation | No | Yes (Whisper) | Keep |
 | Power | Auto-pause while listed apps run | Yes | Yes | Keep |
-| Power | Idle model unload (keep-alive) | Yes | Yes (on by default, 30 min; also on memory pressure) | Keep |
+| Power | Idle model unload (keep-alive) | Yes | Yes (off by default; 30 min when on; also on memory pressure) | Keep |
 | Power | Sleep/wake recovery | Yes (logind) | Yes (`NSWorkspace`) | Keep |
 | Models | Multi-engine catalog | 3 + remote | 4 on-device + Custom Endpoint (opt-in remote) | Keep Mac lead |
 | Models | Language catalog depth | ~33 + auto | ~36 + auto (searchable) | Keep |
@@ -111,7 +111,7 @@ Former tab → page mapping:
 ### 4.2 Idle model unload
 
 - Arm when status returns to idle; cancel while recording/processing/auto-paused
-- On by default; default timeout 30 min (1–30 min options). Idle models are also unloaded when macOS reports memory pressure. Off keeps them loaded in both cases
+- Off by default; default timeout 30 min (1–30 min options). When on, idle models are also unloaded when macOS reports memory pressure. Off keeps them loaded in both cases
 - Next dictation reloads; Performance/menu bar show unload reason and approx RSS drop
 
 ### 4.3 Sleep / wake
@@ -276,5 +276,5 @@ A reviewer can open Settings and:
 
 1. **Stats placement:** dedicated sidebar item (keep Mac lead).
 2. **Auto-pause matching:** bundle ID **or** process name.
-3. **Idle unload default:** on, 30 minutes (Linux keeps it opt-in). A menu bar app should not hold a speech model and a cleanup LLM all day; VocaMac also unloads idle models when macOS reports memory pressure, unless the setting is off.
+3. **Idle unload default:** off, as on Linux, so a dictation after a break does not wait for a model to load. When turned on, the timeout is 30 minutes and VocaMac also unloads idle models when macOS reports memory pressure.
 4. **Voice commands:** skip for now; revisit with a Whisper-friendly design.

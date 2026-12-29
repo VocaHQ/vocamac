@@ -210,7 +210,7 @@ final class AppStateRecordingTests: XCTestCase {
         XCTAssertTrue(appState.appendTrailingSpace)
         XCTAssertTrue(appState.autoCapitalize)
         XCTAssertFalse(appState.autoPauseEnabled)
-        XCTAssertTrue(appState.modelKeepAliveEnabled, "Idle models are released by default")
+        XCTAssertFalse(appState.modelKeepAliveEnabled, "Models stay loaded by default")
         XCTAssertEqual(appState.modelKeepAliveIdleTimeoutSeconds, 1800)
     }
 

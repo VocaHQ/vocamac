@@ -24,6 +24,7 @@ final class MemoryFootprintTests: XCTestCase {
         let cleanup = MockTranscriptCleanup()
         cleanup.isLoaded = true
         let (appState, mocks) = AppState.makeTestState(transcriptCleanup: cleanup)
+        appState.modelKeepAliveEnabled = true
         XCTAssertTrue(mocks.transcriber.isModelLoaded)
 
         await appState.handleMemoryPressure(.warning)
@@ -37,6 +38,7 @@ final class MemoryFootprintTests: XCTestCase {
         let slot = MockTranscriptCleanup()
         slot.isLoaded = true
         let (appState, _) = AppState.makeTestState(commandModelSlot: slot)
+        appState.modelKeepAliveEnabled = true
 
         await appState.handleMemoryPressure(.warning)
 
@@ -65,6 +67,7 @@ final class MemoryFootprintTests: XCTestCase {
 
     func testPressureDuringADictationKeepsTheModel() async {
         let (appState, mocks) = AppState.makeTestState()
+        appState.modelKeepAliveEnabled = true
 
         await appState.startRecording()
         await appState.handleMemoryPressure(.critical)
@@ -76,6 +79,7 @@ final class MemoryFootprintTests: XCTestCase {
 
     func testPressureWhileAutoPausedLeavesStateAlone() async {
         let (appState, mocks) = AppState.makeTestState()
+        appState.modelKeepAliveEnabled = true
         appState.isAutoPaused = true
 
         await appState.handleMemoryPressure(.warning)
@@ -85,6 +89,7 @@ final class MemoryFootprintTests: XCTestCase {
 
     func testMemoryPressureUnloadExplainsItself() async {
         let (appState, _) = AppState.makeTestState()
+        appState.modelKeepAliveEnabled = true
 
         await appState.handleMemoryPressure(.warning)
 

@@ -312,7 +312,7 @@ struct UserSettings {
     var autoPauseApps: [AutoPauseAppEntry] = [] // JSON in UserDefaults
     var autoPausePollIntervalSeconds: Double = 5
     var modelKeepAliveEnabled: Bool = false
-    var modelKeepAliveIdleTimeoutSeconds: Double = 300
+    var modelKeepAliveIdleTimeoutSeconds: Double = 1800
 
     // History
     var historyEnabled: Bool = true
@@ -352,7 +352,7 @@ vocamac.autoCapitalize = true
 vocamac.autoPause.enabled = false
 vocamac.autoPause.apps = "[]"
 vocamac.modelKeepAlive.enabled = false
-vocamac.modelKeepAlive.idleTimeoutSeconds = 300
+vocamac.modelKeepAlive.idleTimeoutSeconds = 1800
 vocamac.writingStyle.enabled = true
 vocamac.writingStyle.defaultStyle = "plain"
 vocamac.writingStyle.bindings = "{\"schemaVersion\":1,\"bindings\":[...]}"

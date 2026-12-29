@@ -9,9 +9,15 @@ import SwiftUI
 extension Notification.Name {
     static let vocaOpenURL = Notification.Name("com.vocamac.open-url")
     static let showOnboarding = Notification.Name("com.vocamac.showOnboarding")
+    /// Posted when the user clicks the notification about a new version.
+    static let vocaShowUpdate = Notification.Name("com.vocamac.showUpdate")
 }
 
 final class VocaApplicationDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        UpdateNotifier.shared.install()
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
             NotificationCenter.default.post(name: .vocaOpenURL, object: url)
@@ -175,6 +181,10 @@ final class SettingsWindowManager: ObservableObject {
 /// and pull it down along with themselves when dismissed.
 @MainActor
 final class UpdateWindowManager: ObservableObject {
+    /// Shared for the same reason as `SettingsWindowManager.shared`: the
+    /// observer in `VocaMacApp.init` opens this window too.
+    static let shared = UpdateWindowManager()
+
     private var updateWindow: NSWindow?
     private var closeObserver: NSObjectProtocol?
 
@@ -329,10 +339,11 @@ final class OnboardingWindowManager: ObservableObject {
 struct VocaMacApp: App {
     /// Set by the first `init`; see the URL observer there.
     @MainActor private static var didInstallURLObserver = false
+    @MainActor private static var didInstallUpdateObserver = false
     @NSApplicationDelegateAdaptor(VocaApplicationDelegate.self) private var applicationDelegate
     @StateObject private var appState = AppState.production()
     @StateObject private var settingsManager = SettingsWindowManager.shared
-    @StateObject private var updateWindowManager = UpdateWindowManager()
+    @StateObject private var updateWindowManager = UpdateWindowManager.shared
     @StateObject private var fileTranscriptionManager = FileTranscriptionWindowManager.shared
     @StateObject private var scratchpadManager = ScratchpadWindowManager.shared
     @StateObject private var meetingCaptureManager = MeetingCaptureWindowManager()
@@ -456,6 +467,23 @@ struct VocaMacApp: App {
                     case .startDictation, .stopDictation, .toggleDictation, .pasteLast:
                         break
                     }
+                }
+            }
+        }
+
+        // Same guard against a second observer: SwiftUI can run `init` again.
+        if !Self.didInstallUpdateObserver {
+            Self.didInstallUpdateObserver = true
+            NotificationCenter.default.addObserver(
+                forName: .vocaShowUpdate,
+                object: nil,
+                queue: .main
+            ) { [self] _ in
+                Task { @MainActor [self] in
+                    // The click may have started VocaMac, or come after "Later".
+                    self.appState.updateChecker.restoreKnownUpdate()
+                    guard let info = self.appState.updateChecker.activeUpdateInfo else { return }
+                    UpdateWindowManager.shared.open(appState: self.appState, info: info)
                 }
             }
         }

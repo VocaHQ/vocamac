@@ -289,7 +289,9 @@ self-update, external processes and AppleScript (see
 
 ## 11. Updates
 
-`UpdateChecker` asks GitHub Releases at most once a day. DMG installs
+`UpdateChecker` asks GitHub Releases at most once a day, at launch and while
+the app runs. The first automatic check to find a version announces it with a
+macOS notification (`UpdateNotifier`), once per version. DMG installs
 download the new DMG, verify its SHA-256 and the Developer ID team of the
 bundle inside, and swap it in (`UpdateInstaller`). Homebrew installs are
 shown the `brew upgrade --cask vocamac` command instead.

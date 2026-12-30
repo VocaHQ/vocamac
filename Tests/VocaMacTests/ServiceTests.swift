@@ -385,16 +385,27 @@ final class SoundManagerTests: XCTestCase {
     }
 
     /// A sound whose end macOS never reports must not stay in memory.
-    func testASoundThatNeverReportsItsEndIsReleased() {
-        let sound = NSSound()
+    func testASoundThatNeverReportsItsEndIsReleased() throws {
+        let data = try XCTUnwrap(DictationTone.voca.audioData(for: .start))
+        let sound = try XCTUnwrap(NSSound(data: data))
         soundManager.retain(sound, grace: 0.05)
         XCTAssertEqual(soundManager.activeSoundCount, 1)
 
         let released = expectation(description: "released")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { released.fulfill() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + sound.duration + 0.3) { released.fulfill() }
         wait(for: [released], timeout: 5)
 
         XCTAssertEqual(soundManager.activeSoundCount, 0)
+    }
+
+    /// Two overlapping waits must both end; one used to replace the other.
+    func testOverlappingCuesBothFinish() async {
+        let manager = SoundManager()
+        manager.volume = 0
+        manager.toneOverride = .voca
+        async let first: Void = manager.playStartSoundAsync()
+        async let second: Void = manager.playStopSoundAsync()
+        _ = await (first, second)
     }
 
     func testPlayStartSoundSync() {

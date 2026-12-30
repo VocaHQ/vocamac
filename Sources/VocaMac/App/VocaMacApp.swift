@@ -559,6 +559,7 @@ struct VocaMacApp: App {
         // Off the main thread: spawning `ps` and reading every process's
         // command line held up launch, and the bundled app's instances are
         // already ended above.
+        let quittingPIDs = Set(runningApps.map(\.processIdentifier)).subtracting([currentPID])
         DispatchQueue.global(qos: .utility).async {
             let task = Process()
             task.executableURL = URL(fileURLWithPath: "/bin/ps")
@@ -572,7 +573,15 @@ struct VocaMacApp: App {
                 let data = pipe.fileHandleForReading.readDataToEndOfFile()
                 task.waitUntilExit()
                 if let output = String(data: data, encoding: .utf8) {
-                    for pid in previousGUIInstancePIDs(psOutput: output, currentPID: currentPID) {
+                    let previous = previousGUIInstancePIDs(psOutput: output, currentPID: currentPID)
+                    // An instance asked to quit above saves its data and stops
+                    // its gateway first; SIGTERM would cut that short. It is
+                    // sent only to one that still hasn't quit.
+                    let deadline = Date().addingTimeInterval(quitGraceSeconds)
+                    while quittingPIDs.contains(where: { kill($0, 0) == 0 }), Date() < deadline {
+                        usleep(100_000)
+                    }
+                    for pid in previous where !quittingPIDs.contains(pid) || kill(pid, 0) == 0 {
                         VocaLogger.info(.general, "Killing previous VocaMac process (PID \(pid))")
                         kill(pid, SIGTERM)
                     }
@@ -583,6 +592,10 @@ struct VocaMacApp: App {
         }
 #endif
     }
+
+    /// How long a previous instance may take to quit on its own: the gateway
+    /// alone can take 4.5 seconds (`GatewayEmbedController.stopForTermination`).
+    private nonisolated static let quitGraceSeconds: TimeInterval = 8
 
     /// PIDs of other GUI VocaMac processes in `ps -axo pid=,ucomm=,args=`
     /// output: the executable name must be exactly `VocaMac`, and headless CLI

@@ -74,6 +74,44 @@ final class GatewayLifecycleTests: XCTestCase {
         XCTAssertTrue(other.isRunning)
     }
 
+    func testALeftoverThatIsNotAnsweringIsNotCalledStopped() async throws {
+        let gateway = try start(GatewayEmbedController(defaults: defaults), script: "exec sleep 60")
+        let nextRun = GatewayEmbedController(session: StubGateway.session { _ in nil }, defaults: defaults)
+
+        await nextRun.refreshStatus()
+        XCTAssertEqual(nextRun.status, .error(GatewayEmbedController.leftoverSilentMessage))
+
+        gateway.send(SIGKILL)
+        let deadline = Date().addingTimeInterval(2)
+        while gateway.isRunning, Date() < deadline { usleep(10_000) }
+        await nextRun.refreshStatus()
+        XCTAssertEqual(nextRun.status, .stopped)
+    }
+
+    /// The first probe answered before Stop, the second after it: the old
+    /// answer must not mark the stopped gateway as live again.
+    func testARefreshOverlappingStopDoesNotBringTheGatewayBack() async throws {
+        let secondProbe = expectation(description: "second probe")
+        let stopped = DispatchSemaphore(value: 0)
+        let session = StubGateway.session { path in
+            guard path == "/health/ready" else { return 200 }
+            secondProbe.fulfill()
+            _ = stopped.wait(timeout: .now() + 5)
+            return 200
+        }
+        let controller = GatewayEmbedController(session: session, defaults: defaults)
+        _ = try start(controller, script: "exec sleep 60")
+
+        let refresh = Task { await controller.refreshStatus() }
+        await fulfillment(of: [secondProbe], timeout: 5)
+        await controller.stop()
+        stopped.signal()
+        await refresh.value
+
+        XCTAssertFalse(controller.isLive)
+        XCTAssertEqual(controller.status, .stopped)
+    }
+
     func testAGatewayStartedElsewhereSaysSo() {
         let detail = CalmAdvancedSummary.gatewayStatusDetail(
             status: .ready, isLive: true, isReady: true, startedByVocaMac: false
@@ -81,7 +119,7 @@ final class GatewayLifecycleTests: XCTestCase {
         XCTAssertTrue(detail.contains("started outside VocaMac"))
     }
 
-    // MARK: Helpers
+    // MARK: - Helpers
 
     private var savedRecord: SpawnedProcessRecord? {
         SpawnedProcessRecord.load(from: defaults, key: GatewayPaths.spawnedProcessDefaultsKey)
@@ -103,5 +141,33 @@ final class GatewayLifecycleTests: XCTestCase {
         let deadline = Date().addingTimeInterval(5)
         while !FileManager.default.fileExists(atPath: path), Date() < deadline { usleep(10_000) }
         XCTAssertTrue(FileManager.default.fileExists(atPath: path))
+    }
+}
+
+/// Answers the controller's probes without a server: a status code for a
+/// path, or nil for a connection that fails.
+private final class StubGateway: URLProtocol, @unchecked Sendable {
+    // Set before the session is used, then only read.
+    nonisolated(unsafe) private static var answer: @Sendable (String) -> Int? = { _ in nil }
+
+    static func session(_ answer: @escaping @Sendable (String) -> Int?) -> URLSession {
+        self.answer = answer
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubGateway.self]
+        return URLSession(configuration: configuration)
+    }
+
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        guard let url = request.url, let code = Self.answer(url.path),
+              let response = HTTPURLResponse(url: url, statusCode: code, httpVersion: nil, headerFields: nil) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
+            return
+        }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocolDidFinishLoading(self)
     }
 }

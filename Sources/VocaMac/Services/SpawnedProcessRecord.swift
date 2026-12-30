@@ -33,7 +33,7 @@ struct SpawnedProcessRecord: Codable, Equatable, Sendable {
         kill(pid, signal)
     }
 
-    // MARK: Stopping
+    // MARK: - Stopping
 
     /// SIGTERM asks a server to finish its open requests, SIGINT after it
     /// makes one that is still waiting on them stop, and SIGKILL ends it.
@@ -63,7 +63,7 @@ struct SpawnedProcessRecord: Codable, Equatable, Sendable {
         return !isRunning
     }
 
-    // MARK: Saving
+    // MARK: - Saving
 
     static func load(from defaults: UserDefaults, key: String) -> Self? {
         guard let data = defaults.data(forKey: key),
@@ -74,6 +74,8 @@ struct SpawnedProcessRecord: Codable, Equatable, Sendable {
     func save(to defaults: UserDefaults, key: String) {
         guard let data = try? JSONEncoder().encode(self) else { return }
         defaults.set(data, forKey: key)
+        // Handed over now: a force quit right after this must not lose it.
+        defaults.synchronize()
     }
 
     /// Forget this process. A record another run saved since is left alone.

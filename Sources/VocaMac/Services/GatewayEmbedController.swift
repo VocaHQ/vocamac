@@ -171,7 +171,11 @@ final class GatewayEmbedController: ObservableObject {
     /// A gateway an earlier run started and never stopped (a crash or force
     /// quit). Stop ends it like one started in this run.
     @Published private(set) var leftover: SpawnedProcessRecord?
+    /// Counts stops, so a refresh that began before one drops its answers.
+    private var stopCount = 0
     private var terminationObserver: AnyCancellable?
+
+    static let leftoverSilentMessage = "The gateway VocaMac started earlier is still running but isn’t answering. Stop it, then start it again."
     private let session: URLSession
     private let defaults: UserDefaults
 
@@ -298,8 +302,10 @@ final class GatewayEmbedController: ObservableObject {
         refreshBinaryAvailability()
         refreshLeftover()
 
+        let stopsBefore = stopCount
         let live = await probe(path: "/")
         let ready = await probe(path: "/health/ready")
+        guard stopsBefore == stopCount else { return }
 
         if !live {
             pairingPayload = nil
@@ -317,7 +323,11 @@ final class GatewayEmbedController: ObservableObject {
             }
             isLive = false
             isReady = false
-            if case .error = status {
+            if leftover != nil {
+                status = .error(Self.leftoverSilentMessage)
+                return
+            }
+            if case .error(let message) = status, message != Self.leftoverSilentMessage {
                 return
             }
             status = .stopped
@@ -384,7 +394,9 @@ final class GatewayEmbedController: ObservableObject {
         request.timeoutInterval = 5
 
         do {
+            let stopsBefore = stopCount
             let (data, response) = try await session.data(for: request)
+            guard stopsBefore == stopCount else { return }
             guard let http = response as? HTTPURLResponse else {
                 status = .error("Invalid pairing response.")
                 return
@@ -521,6 +533,7 @@ final class GatewayEmbedController: ObservableObject {
             leftover.remove(from: defaults, key: GatewayPaths.spawnedProcessDefaultsKey)
             self.leftover = nil
         }
+        stopCount += 1
         isLive = false
         isReady = false
         pairingPayload = nil

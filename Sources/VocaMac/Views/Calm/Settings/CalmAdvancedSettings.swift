@@ -332,7 +332,8 @@ struct CalmGatewaySettings: View {
             CalmRow(
                 "VocaGateway",
                 description: CalmAdvancedSummary.gatewayStatusDetail(
-                    status: gateway.status, isLive: gateway.isLive, isReady: gateway.isReady
+                    status: gateway.status, isLive: gateway.isLive, isReady: gateway.isReady,
+                    startedByVocaMac: gateway.hasManagedProcess
                 )
             ) {
                 HStack(spacing: 8) {
@@ -347,10 +348,10 @@ struct CalmGatewaySettings: View {
                     .accessibilityLabel("Refresh status")
                     if canStop {
                         Button("Stop") { Task { await gateway.stop() } }.calmButton(.secondary)
-                    } else {
+                    } else if !gateway.isLive {
                         Button("Start") { Task { await gateway.start() } }
                             .calmButton(.primary)
-                            .disabled(gateway.status == .starting || !gateway.isBinaryAvailable || gateway.isLive)
+                            .disabled(gateway.status == .starting || !gateway.isBinaryAvailable)
                     }
                 }
             }
@@ -386,9 +387,10 @@ struct CalmGatewaySettings: View {
 
     private var canStop: Bool {
         switch gateway.status {
-        case .stopped: return gateway.hasManagedProcess
-        case .error: return gateway.isLive || gateway.hasManagedProcess
-        case .starting, .pairable, .ready: return true
+        // A gateway started elsewhere (Terminal, Docker, a login item) has to
+        // be stopped there; Stop here did nothing and then said "Stopped".
+        case .stopped, .error, .pairable, .ready: return gateway.hasManagedProcess
+        case .starting: return true
         }
     }
 

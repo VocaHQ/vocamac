@@ -262,11 +262,15 @@ enum CalmAdvancedSummary {
     }
 
     /// The gateway status row's description.
-    static func gatewayStatusDetail(status: GatewayEmbedController.Status, isLive: Bool, isReady: Bool) -> String {
+    static func gatewayStatusDetail(
+        status: GatewayEmbedController.Status, isLive: Bool, isReady: Bool, startedByVocaMac: Bool = true
+    ) -> String {
         switch status {
         case .stopped: return isLive ? "Reachable, but not started by VocaMac" : "Not running"
         case .starting: return "Starting up…"
-        case .pairable, .ready: return isReady ? "Running · model ready" : "Running · model may still be downloading"
+        case .pairable, .ready:
+            let detail = isReady ? "Running · model ready" : "Running · model may still be downloading"
+            return startedByVocaMac ? detail : detail + " · started outside VocaMac, so stop it there"
         case .error(let message): return message
         }
     }

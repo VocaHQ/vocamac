@@ -5,8 +5,9 @@
 // Gateway owns its logs; this manager only reveals Gateway paths or tees
 // session stdout — it does not write Gateway logs under VocaMac Application Support.
 
-import Foundation
 import AppKit
+import Combine
+import Foundation
 
 /// Paths and URLs used by the local Gateway integration.
 enum GatewayPaths {
@@ -18,6 +19,7 @@ enum GatewayPaths {
     static let dockerInstallURL = URL(string: "https://docs.docker.com/desktop/setup/install/mac-install/")!
     static let vocagatewayREADME = URL(string: "https://github.com/VocaHQ/vocagateway#readme")!
     static let publicURLOverrideDefaultsKey = "vocamac.gateway.publicURLOverride"
+    static let spawnedProcessDefaultsKey = "vocamac.gateway.spawnedProcess"
 
     static var configDirectory: URL {
         FileManager.default.homeDirectoryForCurrentUser
@@ -164,12 +166,32 @@ final class GatewayEmbedController: ObservableObject {
 
     private var process: Process?
     private var stdoutPipe: Pipe?
-    private let session: URLSession
+    /// The process behind `process`, saved so a later run can find it.
+    private var spawnedRecord: SpawnedProcessRecord?
+    /// A gateway an earlier run started and never stopped (a crash or force
+    /// quit). Stop ends it like one started in this run.
+    @Published private(set) var leftover: SpawnedProcessRecord?
+    /// Counts stops, so a refresh that began before one drops its answers.
+    private var stopCount = 0
+    private var terminationObserver: AnyCancellable?
 
-    init(session: URLSession = .shared) {
+    static let leftoverSilentMessage = "The gateway VocaMac started earlier is still running but isn’t answering. Stop it, then start it again."
+    private let session: URLSession
+    private let defaults: UserDefaults
+
+    init(session: URLSession = .shared, defaults: UserDefaults = .standard) {
         self.session = session
+        self.defaults = defaults
         self.publicURLOverride = UserDefaults.standard.string(forKey: GatewayPaths.publicURLOverrideDefaultsKey) ?? ""
         refreshBinaryAvailability()
+        refreshLeftover()
+        // macOS doesn't end child processes with their parent, so quitting
+        // left the gateway, and the speech model it holds, running unseen.
+        terminationObserver = NotificationCenter.default
+            .publisher(for: NSApplication.willTerminateNotification)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.stopForTermination() }
+            }
     }
 
     // MARK: - Discovery
@@ -201,9 +223,9 @@ final class GatewayEmbedController: ObservableObject {
         }
 
         // Never stack a second child on a retained process that is no longer live.
-        if process != nil {
+        if hasManagedProcess {
             await terminateSpawnedProcess()
-            if process != nil {
+            if hasManagedProcess {
                 let message = "Previous Gateway process could not be stopped."
                 status = .error(message)
                 lastErrorMessage = message
@@ -247,17 +269,48 @@ final class GatewayEmbedController: ObservableObject {
     func stop() async {
         await terminateSpawnedProcess()
         // Only claim stopped after the child is gone; a surviving process stays stoppable.
-        guard process == nil else { return }
+        guard !hasManagedProcess else { return }
         status = .stopped
         lastErrorMessage = nil
+    }
+
+    /// Stop the gateway before VocaMac quits. Blocks, because the app exits
+    /// as soon as its termination observers return; a gateway that shuts down
+    /// normally takes well under a second. One left by an earlier run is
+    /// stopped too.
+    func stopForTermination(secondsPerSignal: TimeInterval = 1.5) {
+        refreshLeftover()
+        guard let record = spawnedRecord ?? leftover, record.isRunning else { return }
+        VocaLogger.info(.general, "Stopping VocaGateway before quitting")
+        record.stopSynchronously(secondsPerSignal: secondsPerSignal)
+        if record.isRunning {
+            VocaLogger.warning(.general, "VocaGateway (PID \(record.pid)) didn't stop before quitting")
+        } else {
+            record.remove(from: defaults, key: GatewayPaths.spawnedProcessDefaultsKey)
+        }
+    }
+
+    /// Look up the gateway an earlier run left behind, if it still runs.
+    private func refreshLeftover() {
+        let saved = SpawnedProcessRecord.load(from: defaults, key: GatewayPaths.spawnedProcessDefaultsKey)
+        let found = saved.flatMap { $0 != spawnedRecord && $0.isRunning ? $0 : nil }
+        if leftover != found { leftover = found }
     }
 
     func refreshStatus() async {
         guard AppDistribution.hasPhoneGateway else { return }
         refreshBinaryAvailability()
+        refreshLeftover()
 
-        let live = await probe(path: "/")
+        let stopsBefore = stopCount
+        let leftoverBefore = leftover
+        let answered = await probe(path: "/")
         let ready = await probe(path: "/health/ready")
+        guard stopsBefore == stopCount else { return }
+        // A leftover may have exited while the probes ran, even after it
+        // answered the first one.
+        refreshLeftover()
+        let live = answered && (leftoverBefore == nil || leftover != nil)
 
         if !live {
             pairingPayload = nil
@@ -275,9 +328,15 @@ final class GatewayEmbedController: ObservableObject {
             }
             isLive = false
             isReady = false
-            if case .error = status {
+            if leftover != nil {
+                status = .error(Self.leftoverSilentMessage)
+                lastErrorMessage = Self.leftoverSilentMessage
                 return
             }
+            if case .error(let message) = status, message != Self.leftoverSilentMessage {
+                return
+            }
+            if lastErrorMessage == Self.leftoverSilentMessage { lastErrorMessage = nil }
             status = .stopped
             return
         }
@@ -341,8 +400,10 @@ final class GatewayEmbedController: ObservableObject {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.timeoutInterval = 5
 
+        let stopsBefore = stopCount
         do {
             let (data, response) = try await session.data(for: request)
+            guard stopsBefore == stopCount else { return }
             guard let http = response as? HTTPURLResponse else {
                 status = .error("Invalid pairing response.")
                 return
@@ -374,6 +435,7 @@ final class GatewayEmbedController: ObservableObject {
                 lastErrorMessage = message
             }
         } catch {
+            guard stopsBefore == stopCount else { return }
             let message = "Pairing request failed: \(error.localizedDescription)"
             status = .error(message)
             lastErrorMessage = message
@@ -441,12 +503,15 @@ final class GatewayEmbedController: ObservableObject {
             return false
         }
         if listener == ownPID { return true }
+        // Its program is Python, which the path check below can't vouch for.
+        if let leftover, leftover.isRunning, listener == leftover.pid { return true }
         guard let executable = LocalPortOwner.executablePath(of: listener) else { return false }
         return GatewayListenerTrust.isTrusted(executablePath: executable, resolvedBinaryPath: binaryPath)
     }
 
-    /// True while this controller still owns a child `Process` (running or not yet reaped).
-    var hasManagedProcess: Bool { process != nil }
+    /// True while there is a gateway VocaMac started and can stop: this run's
+    /// child (running or not yet reaped), or one an earlier run left behind.
+    var hasManagedProcess: Bool { process != nil || leftover != nil }
 
     // MARK: - Private
 
@@ -470,13 +535,26 @@ final class GatewayEmbedController: ObservableObject {
                 return
             }
         }
-        stdoutPipe?.fileHandleForReading.readabilityHandler = nil
-        self.process = nil
-        self.stdoutPipe = nil
+        forgetSpawnedProcess()
+        if let leftover {
+            guard await leftover.stop(secondsPerSignal: 2) else { return }
+            leftover.remove(from: defaults, key: GatewayPaths.spawnedProcessDefaultsKey)
+            self.leftover = nil
+        }
+        stopCount += 1
         isLive = false
         isReady = false
         pairingPayload = nil
         pairingPayloadRaw = nil
+    }
+
+    /// Drop everything kept for a child that has exited.
+    private func forgetSpawnedProcess() {
+        stdoutPipe?.fileHandleForReading.readabilityHandler = nil
+        stdoutPipe = nil
+        process = nil
+        spawnedRecord?.remove(from: defaults, key: GatewayPaths.spawnedProcessDefaultsKey)
+        spawnedRecord = nil
     }
 
     private func waitForProcessExit(_ process: Process, seconds: TimeInterval) async {
@@ -486,7 +564,8 @@ final class GatewayEmbedController: ObservableObject {
         }
     }
 
-    private func spawnNativeProcess(executable: String) throws {
+    /// Internal so tests can start a stand-in program.
+    func spawnNativeProcess(executable: String) throws {
 #if APP_STORE
         // The sandbox can't start a program from outside the app bundle.
         throw NSError(
@@ -516,9 +595,7 @@ final class GatewayEmbedController: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 guard self.process === terminated else { return }
-                self.stdoutPipe?.fileHandleForReading.readabilityHandler = nil
-                self.process = nil
-                self.stdoutPipe = nil
+                self.forgetSpawnedProcess()
                 self.isLive = false
                 self.isReady = false
                 if case .starting = self.status {
@@ -535,9 +612,13 @@ final class GatewayEmbedController: ObservableObject {
 
         try process.run()
         self.process = process
+        spawnedRecord = SpawnedProcessRecord(pid: process.processIdentifier)
+        spawnedRecord?.save(to: defaults, key: GatewayPaths.spawnedProcessDefaultsKey)
 
         pipe.fileHandleForReading.readabilityHandler = { handle in
-            _ = handle.availableData
+            // Empty means the output closed. The handler would be called for
+            // that again and again, keeping a CPU core busy.
+            if handle.availableData.isEmpty { handle.readabilityHandler = nil }
         }
 #else
         throw NSError(

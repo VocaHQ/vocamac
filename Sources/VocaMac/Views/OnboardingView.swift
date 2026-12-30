@@ -1148,16 +1148,15 @@ struct QuickTestStep: View {
 private struct RecordDisc: View {
     let isRecording: Bool
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var breathe = false
-
     var body: some View {
         ZStack {
-            Circle()
-                .fill(VocaDesign.clay.opacity(0.18))
-                .frame(width: 92, height: 92)
-                .scaleEffect(isRecording && breathe ? 1.12 : 0.8)
-                .opacity(isRecording ? 1 : 0)
+            RepeatingPulse(isActive: isRecording, duration: 1.1) { expanded in
+                Circle()
+                    .fill(VocaDesign.clay.opacity(0.18))
+                    .frame(width: 92, height: 92)
+                    .scaleEffect(expanded ? 1.12 : 0.8)
+            }
+            .opacity(isRecording ? 1 : 0)
             Circle()
                 .fill(isRecording ? VocaDesign.clay : VocaDesign.ink)
                 .frame(width: 68, height: 68)
@@ -1169,15 +1168,6 @@ private struct RecordDisc: View {
         }
         .frame(width: 96, height: 96)
         .animation(.spring(response: 0.4, dampingFraction: 0.75), value: isRecording)
-        .onChange(of: isRecording) { _, recording in
-            guard recording, !reduceMotion else {
-                breathe = false
-                return
-            }
-            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) {
-                breathe = true
-            }
-        }
         .accessibilityHidden(true)
     }
 }

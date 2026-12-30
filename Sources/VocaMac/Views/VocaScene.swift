@@ -122,7 +122,7 @@ enum SceneFraming {
 /// A painted landscape that fills its frame, cropping like an aspect-fill
 /// photo. It moves slowly while `animated` is true — clouds drift, light
 /// shimmers on the water, the paper waveform breathes — and holds still
-/// otherwise, and always under Reduce Motion.
+/// otherwise, while its window is out of sight, and always under Reduce Motion.
 struct VocaScene: View {
     let mood: SceneMood
     var animated = true
@@ -131,10 +131,11 @@ struct VocaScene: View {
     var framing: SceneFraming = .portrait
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isWindowVisible = false
 
     var body: some View {
         // 30 fps is plenty for motion this slow, and halves the redraws.
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animated || reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animated || !isWindowVisible || reduceMotion)) { timeline in
             Canvas { context, size in
                 SceneRenderer(
                     palette: mood.palette,
@@ -145,6 +146,7 @@ struct VocaScene: View {
                 .draw(in: &context, size: size)
             }
         }
+        .background { if animated { WindowVisibilityReader { isWindowVisible = $0 } } }
         // Printed-on-paper grain, like the photographs on the board.
         .overlay {
             Image(nsImage: PaperGrain.tile)

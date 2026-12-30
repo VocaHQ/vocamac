@@ -1567,34 +1567,21 @@ private struct MenuPanelStatusDot: View {
     let color: Color
     let isActive: Bool
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulse = false
-
     var body: some View {
         ZStack {
-            Circle()
-                .fill(color.opacity(0.22))
-                .frame(width: 18, height: 18)
-                .scaleEffect(isActive && pulse ? 1.25 : 1)
-                .opacity(isActive && pulse ? 0.35 : 1)
+            RepeatingPulse(isActive: isActive, duration: 0.9) { expanded in
+                Circle()
+                    .fill(color.opacity(0.22))
+                    .frame(width: 18, height: 18)
+                    .scaleEffect(expanded ? 1.25 : 1)
+                    .opacity(expanded ? 0.35 : 1)
+            }
             Circle()
                 .fill(color)
                 .frame(width: 8, height: 8)
         }
         .frame(width: 20, height: 20)
-        .onAppear { startPulse() }
-        .onChange(of: isActive) { startPulse() }
         .accessibilityHidden(true)
-    }
-
-    private func startPulse() {
-        guard isActive, !reduceMotion else {
-            pulse = false
-            return
-        }
-        withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
-            pulse = true
-        }
     }
 }
 

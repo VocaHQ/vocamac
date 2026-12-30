@@ -384,6 +384,19 @@ final class SoundManagerTests: XCTestCase {
         soundManager = SoundManager()
     }
 
+    /// A sound whose end macOS never reports must not stay in memory.
+    func testASoundThatNeverReportsItsEndIsReleased() {
+        let sound = NSSound()
+        soundManager.retain(sound, grace: 0.05)
+        XCTAssertEqual(soundManager.activeSoundCount, 1)
+
+        let released = expectation(description: "released")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { released.fulfill() }
+        wait(for: [released], timeout: 5)
+
+        XCTAssertEqual(soundManager.activeSoundCount, 0)
+    }
+
     func testPlayStartSoundSync() {
         // Test that synchronous play doesn't crash
         soundManager.playStartSound()

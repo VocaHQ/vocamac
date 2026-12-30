@@ -37,8 +37,9 @@ final class SoundManager: NSObject, NSSoundDelegate, @unchecked Sendable {
     /// Lock for thread-safe access to continuation, cache, and retained sounds.
     private let continuationLock = NSLock()
 
-    /// Continuation for async sound playback completion
-    private var soundCompletionContinuation: CheckedContinuation<Void, Never>?
+    /// Callers waiting for a sound to end, by the sound they wait for: with
+    /// two cues overlapping, one ending must not answer for the other.
+    private var completions: [ObjectIdentifier: CheckedContinuation<Void, Never>] = [:]
 
     /// Keeps in-flight `NSSound` instances alive until they finish.
     private var activeSounds: [NSSound] = []
@@ -150,39 +151,48 @@ final class SoundManager: NSObject, NSSoundDelegate, @unchecked Sendable {
         sound.delegate = self
         retain(sound)
 
+        let id = ObjectIdentifier(sound)
         return await withCheckedContinuation { continuation in
-            continuationLock.lock()
-            soundCompletionContinuation = continuation
-            continuationLock.unlock()
+            continuationLock.withLock { completions[id] = continuation }
 
             if !sound.play() {
                 VocaLogger.warning(.soundManager, "Could not play dictation tone: \(currentTone.rawValue) \(kind.rawValue)")
                 release(sound)
-                continuationLock.lock()
-                soundCompletionContinuation?.resume()
-                soundCompletionContinuation = nil
-                continuationLock.unlock()
+                finishWaiting(for: id)
                 return
             }
 
             // Timeout after 1 second to prevent stuck sounds from blocking
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-                guard let self else { return }
-                self.continuationLock.lock()
-                if self.soundCompletionContinuation != nil {
-                    VocaLogger.warning(.soundManager, "Sound playback timeout for: \(kind.rawValue)")
-                    self.soundCompletionContinuation?.resume()
-                    self.soundCompletionContinuation = nil
-                }
-                self.continuationLock.unlock()
+                // Holding the sound until now keeps its identifier from
+                // passing to a later cue, which this would then cut short.
+                guard let self, self.finishWaiting(for: ObjectIdentifier(sound)) else { return }
+                VocaLogger.warning(.soundManager, "Sound playback timeout for: \(kind.rawValue)")
             }
         }
     }
 
-    private func retain(_ sound: NSSound) {
-        continuationLock.lock()
-        activeSounds.append(sound)
-        continuationLock.unlock()
+    /// Resume the caller waiting for this sound. False when none is.
+    @discardableResult
+    private func finishWaiting(for id: ObjectIdentifier) -> Bool {
+        guard let completion = continuationLock.withLock({ completions.removeValue(forKey: id) }) else { return false }
+        completion.resume()
+        return true
+    }
+
+    /// Longest a sound is kept past its own length. macOS doesn't always
+    /// report the end, such as when the output device goes away mid-cue, and
+    /// each of those sounds then stayed in memory for good.
+    static let retentionGrace: TimeInterval = 5
+
+    var activeSoundCount: Int { continuationLock.withLock { activeSounds.count } }
+
+    /// Internal so tests can keep a sound that never plays.
+    func retain(_ sound: NSSound, grace: TimeInterval = SoundManager.retentionGrace) {
+        continuationLock.withLock { activeSounds.append(sound) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, sound.duration) + grace) { [weak self] in
+            self?.release(sound)
+        }
     }
 
     private func release(_ sound: NSSound) {
@@ -197,12 +207,7 @@ final class SoundManager: NSObject, NSSoundDelegate, @unchecked Sendable {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.release(sound)
-            self.continuationLock.lock()
-            if let continuation = self.soundCompletionContinuation {
-                continuation.resume()
-                self.soundCompletionContinuation = nil
-            }
-            self.continuationLock.unlock()
+            self.finishWaiting(for: ObjectIdentifier(sound))
         }
     }
 }

@@ -171,9 +171,10 @@ enum StatsShareExporter {
     @MainActor
     static func sharingItems(for snapshot: StatsShareSnapshot) -> [Any] {
         var items: [Any] = []
+        removeOldShareFolders()
         if let png = renderPNG(snapshot) {
             let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("VocaMac Share \(UUID().uuidString)", isDirectory: true)
+                .appendingPathComponent("\(shareFolderPrefix)\(UUID().uuidString)", isDirectory: true)
             let url = directory.appendingPathComponent("VocaMac Stats.png")
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -185,6 +186,26 @@ enum StatsShareExporter {
         }
         items.append(StatsShareComposer.message(for: snapshot))
         return items
+    }
+
+    private static let shareFolderPrefix = "VocaMac Share "
+
+    /// How long a card's file is kept for the service it was handed to.
+    static let shareFolderLifetime: TimeInterval = 24 * 60 * 60
+
+    /// Delete cards shared over a day ago. Nothing reports when a service has
+    /// finished with its file, so the next share clears the old ones.
+    static func removeOldShareFolders(
+        in parent: URL = FileManager.default.temporaryDirectory, now: Date = Date()
+    ) {
+        let folders = (try? FileManager.default.contentsOfDirectory(
+            at: parent, includingPropertiesForKeys: [.contentModificationDateKey]
+        )) ?? []
+        for folder in folders where folder.lastPathComponent.hasPrefix(shareFolderPrefix) {
+            guard let modified = try? folder.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                  now.timeIntervalSince(modified) > shareFolderLifetime else { continue }
+            try? FileManager.default.removeItem(at: folder)
+        }
     }
 
     @MainActor

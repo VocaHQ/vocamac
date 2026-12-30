@@ -90,6 +90,28 @@ final class StatsShareCardTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: first), firstPNG)
     }
 
+    func testOldShareFoldersAreRemovedAndRecentOnesKept() throws {
+        let fileManager = FileManager.default
+        let parent = fileManager.temporaryDirectory.appendingPathComponent("share-cleanup-\(UUID().uuidString)")
+        defer { try? fileManager.removeItem(at: parent) }
+        let old = parent.appendingPathComponent("VocaMac Share old")
+        let recent = parent.appendingPathComponent("VocaMac Share recent")
+        let unrelated = parent.appendingPathComponent("Something else")
+        for folder in [old, recent, unrelated] {
+            try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        let twoDaysAgo = Date().addingTimeInterval(-2 * 24 * 60 * 60)
+        for folder in [old, unrelated] {
+            try fileManager.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: folder.path)
+        }
+
+        StatsShareExporter.removeOldShareFolders(in: parent)
+
+        XCTAssertFalse(fileManager.fileExists(atPath: old.path))
+        XCTAssertTrue(fileManager.fileExists(atPath: recent.path))
+        XCTAssertTrue(fileManager.fileExists(atPath: unrelated.path))
+    }
+
     /// X weighs most emoji as 2 units and normalizes every URL to 23, so
     /// `String.count` is not the metric X enforces.
     private func xPostLength(_ message: String) -> Int {

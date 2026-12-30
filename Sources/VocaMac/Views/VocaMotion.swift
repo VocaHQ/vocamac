@@ -341,7 +341,7 @@ private struct PulseLoop<Content: View>: View {
 
 /// Reports whether any part of the hosting window is on screen. A closed
 /// window that is kept for reuse gets no `onDisappear`.
-private struct WindowVisibilityReader: NSViewRepresentable {
+struct WindowVisibilityReader: NSViewRepresentable {
     let onChange: (Bool) -> Void
 
     func makeNSView(context: Context) -> ReaderView {
@@ -357,6 +357,10 @@ private struct WindowVisibilityReader: NSViewRepresentable {
     final class ReaderView: NSView {
         var onChange: ((Bool) -> Void)?
         private var reported = false
+
+        /// Never the target of a click: inside a button's label it would
+        /// take the click from the button.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
         override func viewWillMove(toWindow newWindow: NSWindow?) {
             super.viewWillMove(toWindow: newWindow)

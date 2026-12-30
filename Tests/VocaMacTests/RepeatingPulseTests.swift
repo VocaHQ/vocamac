@@ -75,8 +75,17 @@ final class RepeatingPulseTests: XCTestCase {
         assertStill()
     }
 
+    /// The reader sits inside the onboarding record button's label.
+    func testVisibilityReaderNeverTakesClicks() {
+        let reader = WindowVisibilityReader.ReaderView(frame: NSRect(x: 0, y: 0, width: 40, height: 40))
+        XCTAssertNil(reader.hitTest(NSPoint(x: 20, y: 20)))
+    }
+
     @discardableResult
     private func showPulsingWindow() throws -> NSPanel {
+        // AppKit needs its application object before the first window; run on
+        // its own, this test would otherwise be the first to ask for it.
+        _ = NSApplication.shared
         let panel = NSPanel(
             contentRect: NSRect(x: 100, y: 100, width: 40, height: 40),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false

@@ -5,6 +5,7 @@
 // that resolves out of a blur, content that rises into place, and the one
 // ink button per screen.
 
+import AppKit
 import SwiftUI
 
 // MARK: - Rise in
@@ -292,4 +293,100 @@ struct VocaLinkButtonStyle: ButtonStyle {
 
 extension ButtonStyle where Self == VocaLinkButtonStyle {
     static var vocaLink: VocaLinkButtonStyle { VocaLinkButtonStyle() }
+}
+
+// MARK: - Repeating pulse
+
+/// Swings `content` between its resting (`false`) and expanded (`true`) look
+/// for as long as `isActive` is true and the window is on screen.
+///
+/// Setting the animated state back does not end a `repeatForever` animation:
+/// SwiftUI goes on laying out the window every frame, even one that is closed
+/// but kept, like the menu bar panel. Taking the animated view out of the
+/// hierarchy does end it, so the moving copy exists only while it is seen.
+struct RepeatingPulse<Content: View>: View {
+    let isActive: Bool
+    /// Seconds from one end of the swing to the other.
+    let duration: Double
+    @ViewBuilder let content: (Bool) -> Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isWindowVisible = false
+
+    var body: some View {
+        ZStack {
+            if isActive, isWindowVisible, !reduceMotion {
+                PulseLoop(duration: duration, content: content)
+            } else {
+                content(false)
+            }
+        }
+        .background(WindowVisibilityReader { isWindowVisible = $0 })
+    }
+}
+
+private struct PulseLoop<Content: View>: View {
+    let duration: Double
+    let content: (Bool) -> Content
+
+    @State private var expanded = false
+
+    var body: some View {
+        content(expanded)
+            .onAppear {
+                withAnimation(.easeInOut(duration: duration).repeatForever(autoreverses: true)) { expanded = true }
+            }
+    }
+}
+
+/// Reports whether any part of the hosting window is on screen. A closed
+/// window that is kept for reuse gets no `onDisappear`.
+struct WindowVisibilityReader: NSViewRepresentable {
+    let onChange: (Bool) -> Void
+
+    func makeNSView(context: Context) -> ReaderView {
+        let view = ReaderView()
+        view.onChange = onChange
+        return view
+    }
+
+    func updateNSView(_ view: ReaderView, context: Context) {
+        view.onChange = onChange
+    }
+
+    final class ReaderView: NSView {
+        var onChange: ((Bool) -> Void)?
+        private var reported = false
+
+        /// Never the target of a click: inside a button's label it would
+        /// take the click from the button.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            super.viewWillMove(toWindow: newWindow)
+            let name = NSWindow.didChangeOcclusionStateNotification
+            if let window { NotificationCenter.default.removeObserver(self, name: name, object: window) }
+            if let newWindow {
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(visibilityChanged), name: name, object: newWindow
+                )
+            }
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            visibilityChanged()
+        }
+
+        @objc private func visibilityChanged() {
+            // Setting SwiftUI state inside its own update is dropped; wait a turn.
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                let isVisible = self.window?.occlusionState.contains(.visible) ?? false
+                guard isVisible != self.reported else { return }
+                self.reported = isVisible
+                self.onChange?(isVisible)
+            }
+        }
+    }
 }

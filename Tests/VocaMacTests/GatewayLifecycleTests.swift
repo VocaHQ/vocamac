@@ -92,7 +92,9 @@ final class GatewayLifecycleTests: XCTestCase {
 
     func testALeftoverThatExitsDuringARefreshIsStopped() async throws {
         let gateway = try start(GatewayEmbedController(defaults: defaults), script: "exec sleep 60")
-        let session = StubGateway.session { _ in
+        // It answers the first probe, then exits.
+        let session = StubGateway.session { path in
+            guard path == "/health/ready" else { return 200 }
             gateway.send(SIGKILL)
             let deadline = Date().addingTimeInterval(2)
             while gateway.isRunning, Date() < deadline { usleep(10_000) }
@@ -103,6 +105,7 @@ final class GatewayLifecycleTests: XCTestCase {
 
         await nextRun.refreshStatus()
 
+        XCTAssertFalse(nextRun.isLive)
         XCTAssertEqual(nextRun.status, .stopped)
     }
 

@@ -303,11 +303,14 @@ final class GatewayEmbedController: ObservableObject {
         refreshLeftover()
 
         let stopsBefore = stopCount
-        let live = await probe(path: "/")
+        let leftoverBefore = leftover
+        let answered = await probe(path: "/")
         let ready = await probe(path: "/health/ready")
         guard stopsBefore == stopCount else { return }
-        // It may have exited while the probes ran.
+        // A leftover may have exited while the probes ran, even after it
+        // answered the first one.
         refreshLeftover()
+        let live = answered && (leftoverBefore == nil || leftover != nil)
 
         if !live {
             pairingPayload = nil

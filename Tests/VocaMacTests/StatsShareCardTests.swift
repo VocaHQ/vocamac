@@ -5,6 +5,15 @@ import XCTest
 @testable import VocaMac
 
 final class StatsShareCardTests: XCTestCase {
+    /// Its own folder: sharing also clears old cards beside the new one, and
+    /// a VocaMac running on this Mac keeps its cards in the shared one.
+    private let shareParent = FileManager.default.temporaryDirectory
+        .appendingPathComponent("StatsShareCardTests-\(UUID().uuidString)", isDirectory: true)
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: shareParent)
+        super.tearDown()
+    }
 
     func testSnapshotFromUserStats() {
         var stats = UserStats()
@@ -67,7 +76,7 @@ final class StatsShareCardTests: XCTestCase {
 
     @MainActor
     func testSharingItemsAreTheCardFileThenThePostText() throws {
-        let items = StatsShareExporter.sharingItems(for: makeSnapshot())
+        let items = StatsShareExporter.sharingItems(for: makeSnapshot(), in: shareParent)
 
         XCTAssertEqual(items.last as? String, StatsShareComposer.message(for: makeSnapshot()))
         let card = try XCTUnwrap(items.first as? URL)
@@ -78,16 +87,37 @@ final class StatsShareCardTests: XCTestCase {
     /// A later share must not overwrite a card an earlier share still holds.
     @MainActor
     func testEachShareWritesItsOwnCardFile() throws {
-        let first = try XCTUnwrap(StatsShareExporter.sharingItems(for: makeSnapshot()).first as? URL)
+        let first = try XCTUnwrap(StatsShareExporter.sharingItems(for: makeSnapshot(), in: shareParent).first as? URL)
         let firstPNG = try Data(contentsOf: first)
 
         var later = makeSnapshot()
         later.totalWords = 99_999
-        let second = try XCTUnwrap(StatsShareExporter.sharingItems(for: later).first as? URL)
+        let second = try XCTUnwrap(StatsShareExporter.sharingItems(for: later, in: shareParent).first as? URL)
 
         XCTAssertNotEqual(first, second)
         XCTAssertEqual(second.lastPathComponent, "VocaMac Stats.png")
         XCTAssertEqual(try Data(contentsOf: first), firstPNG)
+    }
+
+    func testOldShareFoldersAreRemovedAndRecentOnesKept() throws {
+        let fileManager = FileManager.default
+        let parent = shareParent
+        let old = parent.appendingPathComponent("VocaMac Share \(UUID().uuidString)")
+        let recent = parent.appendingPathComponent("VocaMac Share \(UUID().uuidString)")
+        let unrelated = parent.appendingPathComponent("VocaMac Share notes")
+        for folder in [old, recent, unrelated] {
+            try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        let twoDaysAgo = Date().addingTimeInterval(-2 * 24 * 60 * 60)
+        for folder in [old, unrelated] {
+            try fileManager.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: folder.path)
+        }
+
+        StatsShareExporter.removeOldShareFolders(in: parent)
+
+        XCTAssertFalse(fileManager.fileExists(atPath: old.path))
+        XCTAssertTrue(fileManager.fileExists(atPath: recent.path))
+        XCTAssertTrue(fileManager.fileExists(atPath: unrelated.path))
     }
 
     /// X weighs most emoji as 2 units and normalizes every URL to 23, so

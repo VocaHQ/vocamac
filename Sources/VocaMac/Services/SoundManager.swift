@@ -37,11 +37,15 @@ final class SoundManager: NSObject, NSSoundDelegate, @unchecked Sendable {
     /// Lock for thread-safe access to continuation, cache, and retained sounds.
     private let continuationLock = NSLock()
 
-    /// Continuation for async sound playback completion
-    private var soundCompletionContinuation: CheckedContinuation<Void, Never>?
+    /// Callers waiting for a sound to end, by that sound's number: with two
+    /// cues overlapping, one ending must not answer for the other.
+    private var completions: [Int: CheckedContinuation<Void, Never>] = [:]
 
-    /// Keeps in-flight `NSSound` instances alive until they finish.
-    private var activeSounds: [NSSound] = []
+    /// Keeps in-flight `NSSound` instances alive until they finish. Numbered,
+    /// so a timeout can name one without holding it, and never mistakes a
+    /// later sound at the same address for it.
+    private var activeSounds: [Int: NSSound] = [:]
+    private var lastSoundID = 0
 
     /// Cached WAV bytes keyed by `tone-cue`.
     private var wavCache: [String: Data] = [:]
@@ -131,10 +135,10 @@ final class SoundManager: NSObject, NSSoundDelegate, @unchecked Sendable {
 
             sound.volume = volume
             sound.delegate = self
-            self.retain(sound)
+            let id = self.retain(sound)
             if !sound.play() {
                 VocaLogger.warning(.soundManager, "Could not play dictation tone: \(self.currentTone.rawValue) \(kind.rawValue)")
-                self.release(sound)
+                self.finish(id)
             }
         }
     }
@@ -148,61 +152,69 @@ final class SoundManager: NSObject, NSSoundDelegate, @unchecked Sendable {
 
         sound.volume = volume
         sound.delegate = self
-        retain(sound)
+        let id = retain(sound)
 
         return await withCheckedContinuation { continuation in
-            continuationLock.lock()
-            soundCompletionContinuation = continuation
-            continuationLock.unlock()
+            continuationLock.withLock { completions[id] = continuation }
 
             if !sound.play() {
                 VocaLogger.warning(.soundManager, "Could not play dictation tone: \(currentTone.rawValue) \(kind.rawValue)")
-                release(sound)
-                continuationLock.lock()
-                soundCompletionContinuation?.resume()
-                soundCompletionContinuation = nil
-                continuationLock.unlock()
+                finish(id)
                 return
             }
 
             // Timeout after 1 second to prevent stuck sounds from blocking
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-                guard let self else { return }
-                self.continuationLock.lock()
-                if self.soundCompletionContinuation != nil {
-                    VocaLogger.warning(.soundManager, "Sound playback timeout for: \(kind.rawValue)")
-                    self.soundCompletionContinuation?.resume()
-                    self.soundCompletionContinuation = nil
-                }
-                self.continuationLock.unlock()
+                guard let self, self.finishWaiting(for: id) else { return }
+                VocaLogger.warning(.soundManager, "Sound playback timeout for: \(kind.rawValue)")
             }
         }
     }
 
-    private func retain(_ sound: NSSound) {
-        continuationLock.lock()
-        activeSounds.append(sound)
-        continuationLock.unlock()
+    /// Resume the caller waiting for this sound. False when none is.
+    @discardableResult
+    private func finishWaiting(for id: Int) -> Bool {
+        guard let completion = continuationLock.withLock({ completions.removeValue(forKey: id) }) else { return false }
+        completion.resume()
+        return true
     }
 
-    private func release(_ sound: NSSound) {
-        continuationLock.lock()
-        activeSounds.removeAll { $0 === sound }
-        continuationLock.unlock()
+    /// Longest a sound is kept past its own length. macOS doesn't always
+    /// report the end, such as when the output device goes away mid-cue, and
+    /// each of those sounds then stayed in memory for good.
+    static let retentionGrace: TimeInterval = 5
+
+    var activeSoundCount: Int { continuationLock.withLock { activeSounds.count } }
+
+    /// Keep `sound` until `finish`, or until it is long overdue. Internal so
+    /// tests can keep a sound that never plays.
+    @discardableResult
+    func retain(_ sound: NSSound, grace: TimeInterval = SoundManager.retentionGrace) -> Int {
+        let id = continuationLock.withLock {
+            lastSoundID += 1
+            activeSounds[lastSoundID] = sound
+            return lastSoundID
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, sound.duration) + grace) { [weak self] in
+            self?.finish(id)
+        }
+        return id
+    }
+
+    /// Let go of a sound and resume whoever waits for it.
+    private func finish(_ id: Int) {
+        continuationLock.withLock { _ = activeSounds.removeValue(forKey: id) }
+        finishWaiting(for: id)
     }
 
     // MARK: - NSSoundDelegate
 
     nonisolated func sound(_ sound: NSSound, didFinishPlaying FinishedPlaying: Bool) {
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.release(sound)
-            self.continuationLock.lock()
-            if let continuation = self.soundCompletionContinuation {
-                continuation.resume()
-                self.soundCompletionContinuation = nil
-            }
-            self.continuationLock.unlock()
+            guard let self,
+                  let id = self.continuationLock.withLock({ self.activeSounds.first { $0.value === sound }?.key })
+            else { return }
+            self.finish(id)
         }
     }
 }

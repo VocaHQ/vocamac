@@ -306,6 +306,8 @@ final class GatewayEmbedController: ObservableObject {
         let live = await probe(path: "/")
         let ready = await probe(path: "/health/ready")
         guard stopsBefore == stopCount else { return }
+        // It may have exited while the probes ran.
+        refreshLeftover()
 
         if !live {
             pairingPayload = nil
@@ -325,11 +327,13 @@ final class GatewayEmbedController: ObservableObject {
             isReady = false
             if leftover != nil {
                 status = .error(Self.leftoverSilentMessage)
+                lastErrorMessage = Self.leftoverSilentMessage
                 return
             }
             if case .error(let message) = status, message != Self.leftoverSilentMessage {
                 return
             }
+            if lastErrorMessage == Self.leftoverSilentMessage { lastErrorMessage = nil }
             status = .stopped
             return
         }
@@ -393,8 +397,8 @@ final class GatewayEmbedController: ObservableObject {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.timeoutInterval = 5
 
+        let stopsBefore = stopCount
         do {
-            let stopsBefore = stopCount
             let (data, response) = try await session.data(for: request)
             guard stopsBefore == stopCount else { return }
             guard let http = response as? HTTPURLResponse else {
@@ -428,6 +432,7 @@ final class GatewayEmbedController: ObservableObject {
                 lastErrorMessage = message
             }
         } catch {
+            guard stopsBefore == stopCount else { return }
             let message = "Pairing request failed: \(error.localizedDescription)"
             status = .error(message)
             lastErrorMessage = message

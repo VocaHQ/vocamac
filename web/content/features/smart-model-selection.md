@@ -22,7 +22,7 @@ The stable release includes Tiny, Base, Small and Small (Compact), Large v3 Turb
 
 Start with Small on an 8 GB Mac if you want a balanced default. Choose Tiny or Base for a smaller download and lower memory use. Choose Large v3 Turbo (Compact) when accuracy matters and your Mac has the headroom. Large v3 (Compact) is the original Large v3: it can translate to English, which Turbo cannot, but it is slower and needs more memory.
 
-Whisper is not the only choice. v1.4.1 also offers Parakeet and Nemotron on the Neural Engine, Apple Speech (macOS 26 and later), and specialized ONNX models, including Cohere Transcribe and Rumble-2-Flash. During setup, VocaMac suggests a model from the languages you speak and your Mac's memory: Parakeet Unified for English (Parakeet 110M where it doesn't fit), GigaAM v4 for Russian, SenseVoice for Chinese, Japanese, or Korean, Parakeet v3 for its other European languages, and Whisper Small for other languages or a mix.
+Whisper is not the only choice. v1.4.2 also offers Parakeet and Nemotron on the Neural Engine, Apple Speech (macOS 26 and later), and specialized ONNX models, including Cohere Transcribe and Rumble-2-Flash. During setup, VocaMac suggests a model from the languages you speak and your Mac's memory: Parakeet Unified for English (Parakeet 110M where it doesn't fit), GigaAM v4 for Russian, SenseVoice for Chinese, Japanese, or Korean, Parakeet v3 for its other European languages, and Whisper Small for other languages or a mix.
 
 ## Download, verify, switch
 

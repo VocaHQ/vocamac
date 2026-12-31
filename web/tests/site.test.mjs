@@ -58,14 +58,14 @@ test("keeps navigation and anchors accessible", () => {
 });
 
 test("keeps the PRODUCT.md product boundary explicit", () => {
-  assert.match(index, /v1\.4\.1/);
+  assert.match(index, /v1\.4\.2/);
   assert.match(index, /macOS 14\+|macOS 14 Sonoma/);
   assert.match(index, /Apple Silicon/);
   assert.match(index, /WhisperKit/);
   assert.match(index, /model downloads/i);
   assert.match(index, /Available now/);
   assert.match(index, /includes Parakeet/i);
-  assert.match(index, /Additional engines and models available in v1\.4\.1/i);
+  assert.match(index, /Additional engines and models available in v1\.4\.2/i);
   assert.match(index, /Parakeet/);
   assert.match(index, /sherpa-onnx/);
   assert.doesNotMatch(index, /macOS 13/);
@@ -99,7 +99,7 @@ test("emits valid structured metadata", () => {
   assert.ok(jsonLd, "homepage JSON-LD is present");
   const structured = JSON.parse(jsonLd);
   assert.equal(structured["@type"], "SoftwareApplication");
-  assert.equal(structured.softwareVersion, "1.4.1");
+  assert.equal(structured.softwareVersion, "1.4.2");
   assert.equal(structured.processorRequirements, "Apple Silicon");
 });
 
@@ -193,7 +193,7 @@ test("keeps content available without javascript", () => {
   assert.match(index, /<details[^>]+open/);
   assert.match(index, /<summary>Does my voice leave my Mac\?<\/summary>/);
   assert.match(index, /brew install --cask vocamac/);
-  assert.match(index, /Download v1\.4\.1 DMG/);
+  assert.match(index, /Download v1\.4\.2 DMG/);
   assert.match(script, /IntersectionObserver/);
   assert.match(script, /setTimeout\(function \(\) \{ revealItems\.forEach\(reveal\); \}, 800\)/);
   assert.match(script, /event\.key === "Escape"/);
@@ -306,7 +306,7 @@ test("keeps the site-audit copy and a11y fixes", async () => {
   assert.match(script, /if \(token !== copyFeedbackToken\)/);
 
   const ogSvg = await readFile(join(siteRoot, "static/og-image.svg"), "utf8");
-  assert.match(ogSvg, /v1\.4\.1/);
+  assert.match(ogSvg, /v1\.4\.2/);
   assert.doesNotMatch(ogSvg, /beta/i);
   assert.match(ogSvg, /ON-DEVICE/);
   assert.doesNotMatch(ogSvg, />LOCAL</);
@@ -315,7 +315,7 @@ test("keeps the site-audit copy and a11y fixes", async () => {
   const ogPng = await readFile(join(outputRoot, "og-image.png"));
   assert.equal(
     createHash("sha256").update(ogPng).digest("hex"),
-    "0cc88f9a506ffd551ff8644a000b1a7fca72fa9d72e26e5cdf5b7671203354aa",
+    "6ce9f4d90e5aa73123b5de74a05e5b71014faf0d9e8dde99981a17fbe46a49b1",
   );
 
   const languages = await readFile(join(outputRoot, "features/languages/index.html"), "utf8");
@@ -394,7 +394,7 @@ test("ships a playable 404 page whose assets stay on that page", async () => {
   assert.doesNotMatch(sitemap, /404/);
 });
 
-test("keeps site claims aligned with the v1.4.1 release", async () => {
+test("keeps site claims aligned with the v1.4.2 release", async () => {
   assert.doesNotMatch(index, /Custom vocabulary is processed with the Whisper path/);
   assert.doesNotMatch(index, /In-memory audio|captured in memory/);
   assert.match(index, /Does my voice leave my Mac\?<\/summary><p>[^<]*<a href="\/features\/custom-endpoint\/">Custom Endpoint<\/a>/);

@@ -3,21 +3,21 @@
 # Status and OS floor follow VocaHQ/vocahq PRODUCT.md:
 # Available now, macOS 14+ Apple Silicon, Homebrew or DMG, AGPL-3.0.
 # Available now was verified against VocaHQ/vocahq PRODUCT.md.
-# Version/artifact figures were verified against the tagged v1.4.1 release.
+# Version/artifact figures were verified against the tagged v1.4.2 release.
 # Re-verify this file before publishing a website change.
 #
-# Verified: 2026-12-29 against v1.4.1 and its tagged release assets.
+# Verified: 2026-12-31 against v1.4.2 and its tagged release assets.
 
 [stable]
-version = "1.4.1"
-tag = "v1.4.1"
+version = "1.4.2"
+tag = "v1.4.2"
 status = "Available now"
-released = "2026-12-29"
-releaseURL = "https://github.com/VocaHQ/vocamac/releases/tag/v1.4.1"
+released = "2026-12-31"
+releaseURL = "https://github.com/VocaHQ/vocamac/releases/tag/v1.4.2"
 releasesURL = "https://github.com/VocaHQ/vocamac/releases"
 latestURL = "https://github.com/VocaHQ/vocamac/releases/latest"
-dmg = "VocaMac-1.4.1-arm64.dmg"
-dmgURL = "https://github.com/VocaHQ/vocamac/releases/download/v1.4.1/VocaMac-1.4.1-arm64.dmg"
+dmg = "VocaMac-1.4.2-arm64.dmg"
+dmgURL = "https://github.com/VocaHQ/vocamac/releases/download/v1.4.2/VocaMac-1.4.2-arm64.dmg"
 dmgSize = "116 MB"
 # The version the screenshots and clips were rendered from. Bump it only when
 # they are rendered again.
@@ -31,7 +31,7 @@ archNote = "Apple Silicon only. There is no supported Intel build."
 signing = "Developer ID signed and notarized by Apple"
 permissions = ["Microphone", "Accessibility", "Input Monitoring"]
 
-# Languages that can actually be pinned in Settings in v1.4.1, verified against
+# Languages that can actually be pinned in Settings in v1.4.2, verified against
 # TranscriptionLanguage.selectable in TranscriptionLanguage.swift.
 # The Whisper model is trained on ~99 languages, but only these are selectable,
 # so the site must not claim "99+ languages".
@@ -47,7 +47,7 @@ runtime = "CoreML"
 modelRepo = "argmaxinc/whisperkit-coreml"
 modelRepoURL = "https://huggingface.co/argmaxinc/whisperkit-coreml"
 
-# The WhisperKit model picker shown in Settings in v1.4.1 (ModelSize.standardCatalog).
+# The WhisperKit model picker shown in Settings in v1.4.2 (ModelSize.standardCatalog).
 # size/ram are the values the app itself reports (fileSizeDescription and the
 # loaded ramRequiredGB from ModelRAMFit, #311).
 [[models]]
@@ -106,7 +106,7 @@ ram = "1.5 GB"
 quality = "Best for Hindi"
 note = "Writes Hindi speech in Roman script (Hinglish). Fine-tuned from Oriserve's Whisper Hindi2Hinglish Apex."
 
-# Additional engines and models in v1.4.1. Sizes and notes follow the shipped
+# Additional engines and models in v1.4.2. Sizes and notes follow the shipped
 # catalogs in WhisperModel.swift and SherpaModelCatalog.swift.
 [[releaseModels]]
 id = "parakeet-ultra"
